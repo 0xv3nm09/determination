@@ -1,0 +1,56 @@
+{
+  "description-isolation": {
+    "gate": "description-isolation",
+    "status": "PASS",
+    "detail": "src/description imports nothing from src/rule or src/engine; literals present in-file",
+    "counts": {
+      "files": 1
+    },
+    "ts": 1795294690082
+  },
+  "bisp": {
+    "gate": "bisp",
+    "status": "PASS",
+    "detail": "compiled netlist agrees with the published description on all 1,616 valid vectors",
+    "counts": {
+      "agree": 1616,
+      "disagree": 0,
+      "gates": 46,
+      "bytes": 322
+    },
+    "ts": 1795294690829
+  },
+  "day1": {
+    "gate": "day1",
+    "status": "PASS",
+    "detail": "chain 196 · factory ABI · OrderGuard registered · negative control false",
+    "block": "0xa5b69a42877a4911b21562bb3caf3356c3810fe595f346f0d9ec73fb905fce17",
+    "counts": {
+      "cpuCount": "440",
+      "chainId": 196
+    },
+    "ts": 1795294678977
+  },
+  "day2": {
+    "gate": "day2",
+    "status": "PASS",
+    "detail": "ABI decode · eval() truth table 4/4 · EIP-1898 pinning · \"no circuit\" revert",
+    "block": "0xe208c326a992a0155ffaf73f44ad585c3fc7a6587724c6631d090466efd83170",
+    "counts": {
+      "nextId": "21"
+    },
+    "ts": 1795294689272
+  },
+  "differential": {
+    "gate": "differential",
+    "status": "PASS",
+    "detail": "decoder + evaluator + encoder: 19 combinational circuits match eval() on every swept vector; round-trips byte-exact",
+    "block": "0x6786049dd562cadfba5572c2558fce8c8f8926ec44b8f249b2448a1012ae5060",
+    "counts": {
+      "circuitsPass": 19,
+      "circuitsRtOnly": 1,
+      "circuitsFail": 0
+    },
+    "ts": 1795294815796
+  }
+}

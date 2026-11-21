@@ -1,0 +1,80 @@
+import { createHash } from 'node:crypto';
+import { db } from './db.js';
+
+/**
+ * Append-only, SHA-256 hash-chained evidence ledger.
+ *
+ * Every determination is a ledger entry; entry N's hash covers entry N-1's
+ * hash, so tampering with any past entry breaks the whole chain. A third
+ * party can verify the ledger without trusting the operator: recompute the
+ * hashes, check they link.
+ *
+ * The model is structurally absent from the decision — the policy engine is
+ * a compiled netlist, a pure function over packed bits. The ledger records
+ * what ran, on what inputs, pinned to which block.
+ */
+
+const sha = (s: string) => createHash('sha256').update(s).digest('hex');
+
+export interface LedgerEntry {
+  seq: number;
+  ts: number;
+  kind: string;
+  payload: unknown;
+  prevHash: string;
+  hash: string;
+}
+
+function lastHash(): string {
+  const row = db
+    .prepare<[], { hash: string }>('SELECT hash FROM ledger ORDER BY seq DESC LIMIT 1')
+    .get();
+  return row?.hash ?? '0'.repeat(64); // genesis
+}
+
+export function append(kind: string, payload: unknown): LedgerEntry {
+  const prev = lastHash();
+  const seq =
+    (db.prepare<[], { m: number | null }>('SELECT MAX(seq) AS m FROM ledger').get()?.m ?? 0) + 1;
+  const ts = Date.now();
+  const payloadJson = JSON.stringify(payload);
+  const hash = sha(`${prev}|${seq}|${ts}|${kind}|${payloadJson}`);
+  db.prepare(
+    'INSERT INTO ledger (seq, ts, kind, payload, prevHash, hash) VALUES (?, ?, ?, ?, ?, ?)',
+  ).run(seq, ts, kind, payloadJson, prev, hash);
+  return { seq, ts, kind, payload, prevHash: prev, hash };
+}
+
+export function entries(limit = 200): LedgerEntry[] {
+  const rows = db
+    .prepare<[number], { seq: number; ts: number; kind: string; payload: string; prevHash: string; hash: string }>(
+      'SELECT seq, ts, kind, payload, prevHash, hash FROM ledger ORDER BY seq DESC LIMIT ?',
+    )
+    .all(limit);
+  return rows.map((r) => ({
+    seq: r.seq,
+    ts: r.ts,
+    kind: r.kind,
+    payload: JSON.parse(r.payload) as unknown,
+    prevHash: r.prevHash,
+    hash: r.hash,
+  }));
+}
+
+/** Recompute the whole chain; returns null if intact, else the broken seq. */
+export function verifyChain(): { intact: boolean; brokenAt?: number; length: number } {
+  const rows = db
+    .prepare<[], { seq: number; ts: number; kind: string; payload: string; prevHash: string; hash: string }>(
+      'SELECT seq, ts, kind, payload, prevHash, hash FROM ledger ORDER BY seq',
+    )
+    .all();
+  let prev = '0'.repeat(64);
+  for (const r of rows) {
+    const expect = sha(`${prev}|${r.seq}|${r.ts}|${r.kind}|${r.payload}`);
+    if (r.prevHash !== prev || r.hash !== expect) {
+      return { intact: false, brokenAt: r.seq, length: rows.length };
+    }
+    prev = r.hash;
+  }
+  return { intact: true, length: rows.length };
+}

@@ -1,0 +1,34 @@
+{
+  "name": "determination",
+  "version": "1.0.0",
+  "description": "Deterministic BISP eligibility verification from on-chain circuits on X Layer",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "day1": "tsx src/verify/day1.ts",
+    "day2": "tsx src/verify/day2.ts",
+    "start": "tsx src/server/index.ts",
+    "differential": "tsx src/verify/differential.ts",
+    "bisp": "tsx src/verify/bisp.ts",
+    "build:web": "npm --prefix web run build",
+    "seed": "tsx src/server/seed.ts",
+    "gates": "tsx src/verify/day1.ts && tsx src/verify/day2.ts && tsx src/verify/description-isolation.ts && tsx src/verify/bisp.ts && tsx src/verify/differential.ts",
+    "check": "tsc --noEmit"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@fastify/static": "^10.1.12",
+    "better-sqlite3": "^13.2.0",
+    "fastify": "^5.12.8",
+    "viem": "^2.58.1"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^26.6.6",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}
