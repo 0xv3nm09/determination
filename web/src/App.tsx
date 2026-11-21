@@ -75,24 +75,24 @@ export default function App() {
 
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-40 border-b border-edge bg-bg/85 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-2.5">
-          <button className="flex items-center gap-2" onClick={() => go('home')}>
+      <header className="sticky top-0 z-40 border-b border-edge bg-raised/90 backdrop-blur">
+        <div className="mx-auto flex max-w-7xl flex-nowrap items-center gap-2 overflow-x-auto px-4 py-2.5">
+          <button className="flex shrink-0 items-center gap-2 whitespace-nowrap" onClick={() => go('home')}>
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-accent to-blue text-bg shadow-glow">
               <CircuitBoard size={17} />
             </span>
-            <span className="font-display text-lg font-bold tracking-tight">
+            <span className="whitespace-nowrap font-display text-lg font-bold tracking-tight">
               Determination<span className="text-aurora">.</span>
             </span>
-            <span className="hidden text-[11px] text-muted sm:inline">the rule is hardware</span>
+            <span className="hidden whitespace-nowrap text-[11px] text-muted xl:inline">the rule is hardware</span>
           </button>
 
-          <nav className="ml-auto flex items-center gap-1">
+          <nav className="ml-auto flex flex-nowrap items-center gap-1">
             {(Object.entries(PAGES) as [Page, string][]).map(([p, label]) => (
               <NavBtn key={p} active={page === p} onClick={() => go(p)} label={label} />
             ))}
             {h?.ok && (
-              <span className="ml-2 hidden rounded-full border border-edge bg-raised px-2.5 py-1 text-[10px] text-muted xl:inline">
+              <span className="ml-2 hidden shrink-0 whitespace-nowrap rounded-full border border-edge bg-surface px-2.5 py-1 text-[10px] text-muted xl:inline">
                 X Layer <b className="text-slate-200">{h.chainId}</b> · block{' '}
                 <b className="text-slate-200">{Number(h.block?.number ?? 0).toLocaleString()}</b> ·{' '}
                 <span className={h.ledger?.intact ? 'text-ok' : 'text-danger'}>
@@ -156,8 +156,8 @@ function NavBtn({ active, onClick, label }: { active: boolean; onClick: () => vo
   return (
     <button
       onClick={onClick}
-      className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors ${
-        active ? 'bg-raised text-accent border border-edge' : 'text-muted hover:text-ink border border-transparent'
+      className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors ${
+        active ? 'bg-edge/40 text-accent-bright border border-edge' : 'text-muted hover:text-ink border border-transparent'
       }`}
     >
       {icons[label]}
