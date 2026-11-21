@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -34,8 +34,13 @@ export function Verify({ initialReceipt }: { initialReceipt: string | null }) {
 
   // C4: permalink — #receipt/DET-n-hash loads that determination's stored inputs
   // and re-runs them live (recompute, never read back a verdict).
+  // Guard: React 18 StrictMode double-invokes effects in dev — without this,
+  // opening a permalink would write the determination to the ledger twice.
+  const permalinkLoaded = useRef<string | null>(null);
   useEffect(() => {
     if (!initialReceipt) return;
+    if (permalinkLoaded.current === initialReceipt) return;
+    permalinkLoaded.current = initialReceipt;
     (async () => {
       try {
         const r = await api<{ row: Record<string, unknown> }>(`/api/determinations/${initialReceipt}`);
