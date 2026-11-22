@@ -3,8 +3,9 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { keccak256, toBytes } from 'viem';
 import { client, FACTORY, ORDERGUARD } from '../chain/client.js';
-import { factoryAbi, processorAbi } from '../chain/abi.js';
+import { factoryAbi, processorAbi, beaconAbi } from '../chain/abi.js';
 import { verifyChain, entries, append } from './ledger.js';
 import {
   REGISTRY,
@@ -59,25 +60,53 @@ function kvSet(key: string, value: string): void {
   );
 }
 
+// EIP-1967 beacon slot — computed, never hardcoded from memory:
+// keccak256("eip1967.proxy.beacon") - 1
+const EIP1967_BEACON_SLOT = (() => {
+  const h = BigInt(keccak256(toBytes('eip1967.proxy.beacon')));
+  return ('0x' + (h - 1n).toString(16).padStart(64, '0')) as `0x${string}`;
+})();
+
+/** FR-11: resolve the processor's implementation through its EIP-1967 beacon. */
+async function readImplementation(): Promise<{
+  value: string | null;
+  beacon: string | null;
+  readStatus: 'ok' | 'not_proxy' | 'read_failed';
+}> {
+  try {
+    const raw = (await client.getStorageAt({ address: ORDERGUARD, slot: EIP1967_BEACON_SLOT })) ?? '0x';
+    const beacon = ('0x' + raw.slice(26).padStart(40, '0')) as `0x${string}`;
+    if (/^0x0{40}$/.test(beacon)) return { value: null, beacon: null, readStatus: 'not_proxy' };
+    const impl = await client.readContract({
+      address: beacon,
+      abi: beaconAbi,
+      functionName: 'implementation',
+    });
+    return { value: impl as string, beacon, readStatus: 'ok' };
+  } catch {
+    return { value: null, beacon: null, readStatus: 'read_failed' };
+  }
+}
+
 /** M8/M9: drift is DETECTED against a stored baseline, not just observed. */
-function driftStatus(current: string | null): {
+function driftStatus(
+  current: string | null,
+  readStatus: 'ok' | 'not_proxy' | 'read_failed',
+): {
   value: string | null;
   readStatus: 'ok' | 'not_proxy' | 'read_failed';
   baseline: string | null;
   changed: boolean;
 } {
-  if (current === null) {
-    return { value: null, readStatus: 'read_failed', baseline: kvGet('implBaseline'), changed: false };
-  }
-  if (current === '0x0000000000000000000000000000000000000000') {
-    return { value: current, readStatus: 'not_proxy', baseline: kvGet('implBaseline'), changed: false };
+  if (current === null || readStatus !== 'ok') {
+    return { value: current, readStatus, baseline: kvGet('implBaseline'), changed: false };
   }
   let baseline = kvGet('implBaseline');
   if (!baseline) {
     kvSet('implBaseline', current); // auto-freeze on first observation
     baseline = current;
   }
-  return { value: current, readStatus: 'ok', baseline, changed: baseline !== current };
+  return { value: current, readStatus, baseline, changed: baseline !== current };
 }
 
 function writeSnapshot(data: unknown) {
@@ -108,18 +137,11 @@ async function health() {
     client.readContract({ address: ORDERGUARD, abi: processorAbi, functionName: 'nextId' }),
     client.getChainId(),
   ]);
-  // FR-11: beacon-proxy implementation read — drift DETECTED vs baseline (M8/M9).
-  let implRaw: string | null = null;
-  try {
-    const impl = await client.readContract({
-      address: ORDERGUARD,
-      abi: [...processorAbi, { type: 'function', name: 'implementation', stateMutability: 'view', inputs: [], outputs: [{ type: 'address' }] }] as const,
-      functionName: 'implementation',
-    });
-    implRaw = impl as string;
-  } catch {
-    implRaw = null;
-  }
+  // FR-11: the processor is a BEACON proxy — implementation() lives on the
+  // beacon (EIP-1967 beacon slot), not on the proxy itself. Read the slot,
+  // resolve the beacon, read implementation() there. Drift DETECTED vs the
+  // frozen baseline (M8/M9), not merely observed.
+  const implRaw = await readImplementation();
 
   const data = {
     ok: true,
@@ -129,8 +151,9 @@ async function health() {
     processor: {
       address: ORDERGUARD,
       nextId: nextId.toString(),
-      implementation: implRaw,
-      drift: driftStatus(implRaw),
+      implementation: implRaw.value,
+      beacon: implRaw.beacon,
+      drift: driftStatus(implRaw.value, implRaw.readStatus),
     },
     mode: REGISTRY.circuit.status,
     registry: REGISTRY,

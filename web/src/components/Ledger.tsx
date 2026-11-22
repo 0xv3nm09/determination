@@ -34,6 +34,11 @@ export function Ledger({ focusSeq }: { focusSeq: string | null }) {
     return () => clearInterval(t);
   }, []);
 
+  // deep-link param changes must propagate to the open entry (audit: chain walk)
+  useEffect(() => {
+    if (focusSeq) setOpen(Number(focusSeq));
+  }, [focusSeq]);
+
   return (
     <div className="space-y-4">
       <div className="card card-gradient flex flex-wrap items-center justify-between gap-3 px-5 py-4">

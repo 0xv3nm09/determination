@@ -44,18 +44,18 @@ export function StackPage({ health }: { health: Health | null }) {
             className={`mt-2 flex items-start gap-2 rounded-lg border px-3 py-2 text-[11px] leading-relaxed ${
               drift?.changed
                 ? 'border-amber/40 bg-amber/10 text-amber'
-                : drift?.readStatus === 'read_failed'
-                  ? 'border-edge bg-raised text-muted'
-                  : 'border-edge bg-raised text-muted'
+                : 'border-edge bg-raised text-muted'
             }`}
           >
             <ShieldAlert size={13} className="mt-0.5 shrink-0 text-amber" />
             <span>
               {drift?.readStatus === 'read_failed'
-                ? 'FR-11: the implementation() read failed for this processor (read failure ≠ "not a proxy"). The baseline stays frozen; drift detection remains armed on every health snapshot.'
-                : drift?.changed
-                  ? 'Drift: implementation differs from the frozen baseline — banner raised.'
-                  : `FR-11: drift detection armed — baseline ${short(drift?.baseline, 10)}, any swap raises a banner.`}
+                ? 'FR-11: the beacon-slot read failed — drift detection stays armed on every health snapshot.'
+                : drift?.readStatus === 'not_proxy'
+                  ? 'FR-11: no EIP-1967 beacon slot — not a beacon proxy; drift detection n/a for this processor.'
+                  : drift?.changed
+                    ? 'Drift: implementation differs from the frozen baseline — banner raised.'
+                    : `FR-11: implementation resolved via the EIP-1967 beacon slot (read on the beacon, not the proxy — implementation() reverts there). Baseline frozen; any swap raises a banner.`}
             </span>
           </div>
         </Panel>
