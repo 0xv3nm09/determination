@@ -1,4 +1,4 @@
-import { ShieldCheck, ShieldX, ShieldAlert, FlaskConical, Clock } from 'lucide-react';
+import { ShieldCheck, ShieldX, ShieldAlert } from 'lucide-react';
 
 export function DecisionPill({ decision }: { decision?: string | null }) {
   if (!decision) return <span className="pill bg-slate-700/40 text-slate-300">—</span>;
@@ -30,18 +30,6 @@ export function StatusPill({ status }: { status: string }) {
   return <span className={`pill ${map[status] ?? 'bg-slate-700/40 text-slate-300'}`}>{status.replace('_', ' ')}</span>;
 }
 
-export function ModeBadge({ label, value, ok }: { label: string; value: string; ok?: boolean }) {
-  return (
-    <span className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-edge bg-raised px-2.5 py-1 text-[11px] text-muted">
-      <span className={`h-1.5 w-1.5 rounded-full ${ok ? 'bg-ok animate-pulse-soft' : 'bg-accent'}`} />
-      {label}: <span className="text-ink font-semibold">{value}</span>
-    </span>
-  );
-}
-
-export function PendingDot() {
-  return <Clock size={13} className="text-amber" />;
-}
 
 export function Kicker({ children }: { children: React.ReactNode }) {
   return <div className="kicker mb-2">{children}</div>;

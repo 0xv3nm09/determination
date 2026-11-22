@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Download, FlaskConical, Loader2, ShieldCheck, ShieldAlert } from 'lucide-react';
-import { api, type Health } from '../lib/types';
+import { api } from '../lib/types';
 
 interface SweepSummary {
   sweepId: number;

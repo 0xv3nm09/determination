@@ -38,17 +38,6 @@ export interface RefRecord {
 }
 export type NetlistRecord = NandRecord | LatchRecord | RefRecord;
 
-export interface CircuitShape {
-  nIn: number;
-  nOut: number;
-  nState: number;
-}
-
-export interface DecodedNetlist {
-  shape: CircuitShape;
-  records: NetlistRecord[];
-}
-
 export class NetlistError extends Error {}
 
 export function decodeNetlist(hex: string): NetlistRecord[] {
@@ -129,26 +118,6 @@ export function encodeNetlist(records: NetlistRecord[]): `0x${string}` {
     }
   }
   return `0x${Buffer.concat(parts).toString('hex')}` as `0x${string}`;
-}
-
-/**
- * Infer (nIn, nOut, nState) from the records alone when circuitInfo() is not
- * available: nIn is the largest input index referenced (or 0), nState counts
- * latches, and nOut is provided by the caller (it is a tape-out parameter,
- * not recoverable from bytes without assuming the last signals are outputs).
- */
-export function inferShape(records: NetlistRecord[], nOut: number): CircuitShape {
-  let maxRef = 0;
-  let nState = 0;
-  for (const r of records) {
-    const refs = r.op === 0 ? [r.a, r.b] : r.op === 1 ? [r.d] : r.inputs;
-    for (const s of refs) maxRef = Math.max(maxRef, s);
-    if (r.op === 1) nState++;
-  }
-  // Gate outputs are contiguous from 2+nIn; the highest referenced signal
-  // bounds nIn from above. Inputs start at 2, so nIn <= maxRef-1 when a gate
-  // exists. A tight inference needs circuitInfo(); this is a helper only.
-  return { nIn: Math.max(0, maxRef - 1), nOut, nState };
 }
 
 /**

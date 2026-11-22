@@ -6,7 +6,7 @@
     "counts": {
       "files": 1
     },
-    "ts": 1795295010418
+    "ts": 1795371838051
   },
   "bisp": {
     "gate": "bisp",
@@ -18,39 +18,39 @@
       "gates": 46,
       "bytes": 322
     },
-    "ts": 1795295011789
+    "ts": 1795371838786
   },
   "day1": {
     "gate": "day1",
     "status": "PASS",
     "detail": "chain 196 · factory ABI · OrderGuard registered · negative control false",
-    "block": "0x6a507cd120599f98b3be35b6f514aa533e51946cef7cccd11eaba99e87b5db29",
+    "block": "0x396d416548a368da20ddfd92e2c3462f1db23e7eb996c3ef64fd2608184763de",
     "counts": {
-      "cpuCount": "440",
+      "cpuCount": "442",
       "chainId": 196
     },
-    "ts": 1795295025309
+    "ts": 1795371829060
   },
   "day2": {
     "gate": "day2",
     "status": "PASS",
     "detail": "ABI decode · eval() truth table 4/4 · EIP-1898 pinning · \"no circuit\" revert",
-    "block": "0xdb5ea496b1f1a01fec2a9cda6f1c50908da1eccf1fb1089834cf95d0bdafefe5",
+    "block": "0xf01ec46bc3c560421820b19d0aa4745424a52e72dd5737b76e982bfc19025755",
     "counts": {
-      "nextId": "21"
+      "nextId": "25"
     },
-    "ts": 1795295035597
+    "ts": 1795371837279
   },
   "differential": {
     "gate": "differential",
     "status": "PASS",
-    "detail": "decoder + evaluator + encoder: 19 combinational circuits match eval() on every swept vector; round-trips byte-exact",
-    "block": "0xdab5424597f885a304c46ba92e99d95601c01500d6fdaa184e880f5ce262334c",
+    "detail": "decoder + evaluator + encoder: 22 combinational circuits match eval() on every swept vector; round-trips byte-exact",
+    "block": "0x94115593e9845115f663019086e3763c002d06f0ef3e2e21ba108ab09624800d",
     "counts": {
-      "circuitsPass": 19,
-      "circuitsRtOnly": 1,
+      "circuitsPass": 22,
+      "circuitsRtOnly": 2,
       "circuitsFail": 0
     },
-    "ts": 1795295154961
+    "ts": 1795371987804
   }
 }

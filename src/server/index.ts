@@ -5,7 +5,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { client, FACTORY, ORDERGUARD } from '../chain/client.js';
 import { factoryAbi, processorAbi } from '../chain/abi.js';
-import { decodeNetlist } from '../engine/netlist.js';
 import { verifyChain, entries, append } from './ledger.js';
 import {
   REGISTRY,
@@ -33,6 +32,10 @@ const hits = new Map<string, { n: number; reset: number }>();
 const RATE_LIMIT = Number(process.env.RATE_LIMIT_PER_MIN ?? 30);
 function rateLimited(ip: string): boolean {
   const now = Date.now();
+  if (hits.size > 10_000) {
+    // prune expired windows so the map can't grow unbounded under spoofed IPs
+    for (const [k, v] of hits) if (now > v.reset) hits.delete(k);
+  }
   const h = hits.get(ip);
   if (!h || now > h.reset) {
     hits.set(ip, { n: 1, reset: now + 60_000 });

@@ -32,7 +32,7 @@ export interface SweepSummary {
   citation: string;
 }
 
-function bitsFor(pmt: number, flags: number): { bits: boolean[]; vecHex: `0x${string}` } {
+function bitsFor(pmt: number, flags: number): { bools: boolean[]; vecHex: `0x${string}` } {
   const bools = [
     ...Array.from({ length: 7 }, (_, i) => ((pmt >> i) & 1) === 1),
     (flags & 1) === 1,
@@ -45,7 +45,7 @@ function bitsFor(pmt: number, flags: number): { bits: boolean[]; vecHex: `0x${st
     if (bit) bytes[i >> 3]! |= 1 << (i & 7);
   });
   const vecHex = `0x${Buffer.from(bytes).toString('hex')}` as `0x${string}`;
-  return { bits: bools, vecHex };
+  return { bools, vecHex };
 }
 
 /** Run the full exhaustive sweep and store every row. Pure local math — no RPC. */
@@ -64,8 +64,8 @@ export function runSweep(): SweepSummary {
     let disagree = 0;
     for (let pmt = 0; pmt <= 100; pmt++) {
       for (let flags = 0; flags < 16; flags++) {
-        const { bits, vecHex } = bitsFor(pmt, flags);
-        const circuitOut = evalCombinational(compiled.records, BISP_NIN, 1, bits)[0]! ? 1 : 0;
+        const { bools, vecHex } = bitsFor(pmt, flags);
+        const circuitOut = evalCombinational(compiled.records, BISP_NIN, 1, bools)[0]! ? 1 : 0;
         const publishedOut = rulePublished({
           pmt,
           disabledMember: (flags & 1) === 1,
@@ -143,19 +143,19 @@ export function latestSweep(): SweepSummary | null {
   };
 }
 
-export function counterexamples(sweepId?: number) {
+export function counterexamples(sweepId?: number, limit = 500) {
   const id = sweepId ?? latestSweep()?.sweepId;
   if (id === undefined) return [];
   return db
-    .prepare<[number], Record<string, unknown>>(
-      'SELECT * FROM counterexamples WHERE sweepId = ? ORDER BY agree, pmt, disabledMember LIMIT 500',
+    .prepare<[number, number], Record<string, unknown>>(
+      'SELECT * FROM counterexamples WHERE sweepId = ? ORDER BY agree, pmt, disabledMember LIMIT ?',
     )
-    .all(id);
+    .all(id, limit);
 }
 
-/** Per-row evidence export — the workbook's FR-08 CSV. */
+/** Per-row evidence export — the workbook's FR-08 CSV. UNCAPPED: the full log. */
 export function counterexamplesCsv(sweepId?: number): string {
-  const rows = counterexamples(sweepId) as Array<Record<string, unknown>>;
+  const rows = counterexamples(sweepId, 1_000_000) as Array<Record<string, unknown>>;
   const header =
     'id,pmt,disabledMember,govtEmployee,govtEmployeeSpouse,largeLandholder,vecHex,circuitOut,publishedOut,agree';
   const lines = rows.map((r) =>
