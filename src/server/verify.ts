@@ -4,113 +4,95 @@
  * Architecture rule: the model (or any operator choice) is structurally
  * absent from the decision. A determination is a pure function:
  *
- *   applicant vector → packBisp → compiled netlist → decision bits
+ *   applicant vector → packed bits → compiled netlist → decision bit
  *
- * The netlist bytes are fixed in the registry entry (SHA-256 recorded), so
+ * The netlist bytes are fixed per rule version (SHA-256 in the registry), so
  * anyone can re-run the same math.
  *
- * Verification framing (audit C3) — two honest claims, never conflated:
+ * What backs a determination depends on whether that rule version is live:
  *
- * 1. ENGINE ATTESTATION — the local evaluator is byte-equivalent to X
- *    Layer's own eval() across the live OrderGuard circuits (differential
- *    artifact in evidence/gates.json). This is the claim we can prove today.
+ * COMPILED (no circuit on chain yet) — claimed, never overstated:
+ *   1. the local decision, cross-checked against the rule's independent
+ *      description on every call;
+ *   2. ENGINE ATTESTATION — the local evaluator's byte-equivalence with X
+ *      Layer's own eval() across live circuits (evidence/gates.json);
+ *   3. CHAIN LIVENESS — a pinned eval() probe showing the on-chain path is
+ *      alive. It is NOT a check of this rule and is labelled so.
  *
- * 2. CHAIN LIVENESS — a pinned eval() probe against OrderGuard circuit #18
- *    (19-in/1-out, so the probe reads the full vector without truncation)
- *    succeeds at the pinned block. This proves the chain path is alive. It
- *    does NOT verify this rule.
- *
- * 3. CORROBORATION — only exists once the BISP circuit itself is taped out
- *    (REGISTRY.circuit.status === 'live'): eval() the real circuit, compare
- *    outputs bit-for-bit, and WITHHOLD the decision on disagreement
- *    (FR-04). That path is implemented and dormant until tape-out.
+ * LIVE (the circuit is taped out):
+ *   FR-02  the on-chain netlist is read back and byte-compared with the
+ *          compiled artifact before any determination (src/registry/fr02.ts);
+ *   FR-04  the circuit itself is evaluated on chain at the pinned block and
+ *          compared bit-for-bit with the local result.
+ *   A determination is WITHHELD when either check fails, and none is issued
+ *   at all when the chain cannot be reached — a live rule is never decided
+ *          without corroboration.
  */
-
-import { createHash } from 'node:crypto';
-import { client, ORDERGUARD } from '../chain/client.js';
+import type { PublicClient } from 'viem';
+import { ExecutionRevertedError } from 'viem';
+import { ORDERGUARD, client } from '../chain/client.js';
 import { processorAbi } from '../chain/abi.js';
 import { pinnedRead } from '../chain/pinnedCall.js';
-import { evalCombinational, type NetlistRecord } from '../engine/netlist.js';
-import { compileBisp, BISP_NIN, BISP_NOUT, BISP_THRESHOLDS } from '../rule/bisp.js';
-import { rulePublished, PUBLISHED_CITATION } from '../description/bisp.js';
+import { evalCombinational } from '../engine/netlist.js';
+import { PUBLISHED_RULE_ID, UnknownRuleError, getRule, type CompiledRule, type RuleLabel } from '../registry/rules.js';
+import { ensureNetlistVerified, type Fr02State } from '../registry/fr02.js';
 import { packBisp, unpackBisp, type BispVector } from '../rule/pack.js';
+import { bitsFromPacked } from '../rule/space.js';
 import { readGates } from '../verify/gates-artifact.js';
 import { db } from './db.js';
 import { append } from './ledger.js';
 
-const compiled = compileBisp();
-const sha = (s: string | Buffer) => createHash('sha256').update(s).digest('hex');
-
-export const REGISTRY = {
-  ruleId: 'BISP-KAFAALAT-V2',
-  ruleText:
-    'eligible = (pmt ≤ 32 ∨ (disabledMember ∧ pmt ≤ 37)) ∧ ¬govtEmployee ∧ ¬govtEmployeeSpouse ∧ ¬largeLandholder',
-  citation: PUBLISHED_CITATION,
-  pins: 'pmt[0..6] lsb-first | disabledMember(7) | govtEmployee(8) | govtEmployeeSpouse(9) | largeLandholder(10)',
-  nIn: BISP_NIN,
-  nOut: BISP_NOUT,
-  thresholds: BISP_THRESHOLDS,
-  gateCount: compiled.gateCount,
-  byteLength: (compiled.netlist.length - 2) / 2,
-  netlistSha256: sha(Buffer.from(compiled.netlist.slice(2), 'hex')), // SHA-256 of the raw netlist bytes
-  netlistHex: compiled.netlist, // the frozen bytes themselves — anyone can decode and re-run them
-  circuit: {
-    /** FR-13 status: 'compiled' until a wallet tape-outs the circuit. */
-    status: 'compiled' as 'compiled' | 'live',
-    processor: null as string | null,
-    circuitId: null as number | null,
-  },
-  /**
-   * Liveness probe circuit on OrderGuard (audit C3): 19-in/1-out, so the
-   * full 11-bit vector is evaluated without truncation. This is a liveness
-   * probe, NOT corroboration of the BISP rule.
-   */
-  livenessProbe: {
-    processor: ORDERGUARD,
-    circuitId: 18,
-  },
-};
+/**
+ * Liveness probe (compiled mode only): OrderGuard circuit #18 is 19-in/1-out,
+ * so the full 11-bit vector is read without truncation. The probe shows the
+ * pinned on-chain path is alive. It is not corroboration of any rule here.
+ */
+export const LIVENESS_PROBE = { processor: ORDERGUARD, circuitId: 18 } as const;
 
 export type Decision = 'ELIGIBLE' | 'NOT_ELIGIBLE' | 'WITHHELD';
+export type Verdict = Exclude<Decision, 'WITHHELD'>;
+export type WithholdReason = 'disagreement' | 'netlist_mismatch';
+export type LivenessOutcome = 'ok' | 'rpc_unreachable' | 'probe_reverted';
 
-export type LivenessOutcome =
-  | 'ok'
-  | 'rpc_unreachable'
-  | 'drift'
-  | 'disagreement'
-  | 'not_run';
+export interface EngineAttestation {
+  claim: string;
+  circuits: number;
+  block: string | null;
+  ts: number | null;
+  source: string;
+}
 
 export interface DeterminationResult {
   decision: Decision;
-  withholdReason?: 'disagreement' | undefined;
+  withholdReason: WithholdReason | null;
+  rule: { ruleId: string; label: RuleLabel; title: string };
   vector: BispVector;
-  /** The exact bytes evaluated — the receipt renders this, not a client-side repack (audit H7). */
+  /** The exact bytes evaluated — the receipt renders this, never a client-side repack */
   packed: `0x${string}`;
+  /** What the compiled netlist said, regardless of withholding */
+  localDecision: Verdict;
   localOutputBits: boolean[];
   netlistSha256: string;
   gateCount: number;
   byteLength: number;
   block: { number: string; hash: string };
-  /** Engine attestation — proven equivalence of the local evaluator to on-chain eval(). */
-  attestation: {
-    claim: string;
-    circuits: number;
-    block?: string | undefined;
-    ts: number;
-    source: string;
-  };
-  /** Chain liveness probe — proves the pinned on-chain path is alive; NOT rule corroboration. */
-  liveness:
-    | {
-        processor: string;
-        circuitId: number;
-        onChainOutput: string;
-        pinned: boolean;
-        outcome: LivenessOutcome;
-      }
-    | null;
-  /** Only when the real circuit is live (FR-04): bit-exact comparison result. */
-  corroboration: null | { compared: boolean; matches: boolean };
+  attestation: EngineAttestation;
+  /** Compiled mode: the on-chain path is alive. NOT a check of this rule. */
+  liveness: {
+    processor: string;
+    circuitId: number;
+    onChainOutput: string;
+    outcome: LivenessOutcome;
+  } | null;
+  /** Live mode: the byte-comparison that ran before the decision */
+  fr02: Fr02State | null;
+  /** Live mode: the circuit itself, evaluated on chain and compared */
+  corroboration: {
+    compared: true;
+    matches: boolean;
+    onChainOutput: string;
+    blockHash: string;
+  } | null;
   ledgerHash: string;
   ledgerPrevHash: string;
   ledgerSeq: number;
@@ -118,165 +100,116 @@ export interface DeterminationResult {
 }
 
 export class ValidationError extends Error {}
+export class CorroborationUnavailableError extends Error {}
 
-/** FR-03: reject vectors outside the declared range before they touch the circuit. */
-function validate(input: unknown): BispVector {
-  const v = input as BispVector;
-  if (!v || typeof v !== 'object') throw new ValidationError('vector required');
-  if (!Number.isInteger(v.pmt) || v.pmt < 0 || v.pmt > 100) {
-    throw new ValidationError('pmt must be an integer 0..100');
-  }
-  const flags = [v.disabledMember, v.govtEmployee, v.govtEmployeeSpouse, v.largeLandholder];
-  for (const f of flags) {
-    if (typeof f !== 'boolean') throw new ValidationError('flags must be booleans');
-  }
-  return v;
-}
-
-function circuitRecords(): NetlistRecord[] {
-  return compiled.records;
-}
-
-/** Bits LSB-first from packed bytes — shared by decision, probe and recompute paths. */
-function bitsFromPacked(packed: `0x${string}`, count: number): boolean[] {
-  const bytes = Buffer.from(packed.slice(2), 'hex');
-  return Array.from({ length: count }, (_, i) => (((bytes[i >> 3] ?? 0) >> (i & 7)) & 1) === 1);
-}
-
-/** Recompute a decision from a vector — used live and on receipt re-verification (FR-06). */
-export function recompute(v: BispVector): { bits: boolean[]; decision: Decision; packed: `0x${string}` } {
-  const packed = packBisp(v);
-  const outs = evalCombinational(circuitRecords(), BISP_NIN, BISP_NOUT, bitsFromPacked(packed, BISP_NIN));
-  if (rulePublished(v) !== outs[0]) {
-    throw new Error('invariant violated: netlist disagrees with the published description');
-  }
-  return { bits: outs, decision: outs[0] ? 'ELIGIBLE' : 'NOT_ELIGIBLE', packed };
-}
-
-export async function determine(input: unknown): Promise<DeterminationResult> {
-  const v = validate(input);
-
-  // 1. Decision — the compiled netlist, locally. Deterministic, pure.
-  const { bits: outs, decision, packed } = recompute(v);
-
-  // 2. Pin the receipt to a block.
-  const head = await client.getBlock({ blockTag: 'latest' });
-
-  // 3. Attestation — from the differential artifact, never asserted blindly.
-  const gates = readGates();
-  const diff = gates['differential'];
-  const attestation = {
-    claim:
-      diff?.status === 'PASS'
-        ? `Local evaluator byte-equivalent to on-chain eval() on ${diff.counts?.circuitsPass ?? '18'} live circuits, every swept vector`
-        : 'Differential gate not yet run — attestation unavailable',
-    circuits: Number(diff?.counts?.circuitsPass ?? 0),
-    block: diff?.block,
-    ts: diff?.ts ?? 0,
+/** Engine attestation is read from the gate artifact — never asserted blindly. */
+export function engineAttestation(): EngineAttestation {
+  const diff = readGates()['differential'];
+  const pass = diff?.status === 'PASS';
+  const circuits = Number(diff?.counts?.circuitsPass ?? 0);
+  return {
+    claim: pass
+      ? `Local evaluator byte-equivalent to on-chain eval() on ${circuits} live circuits, every swept vector`
+      : 'The differential gate has not passed on this install — attestation unavailable',
+    circuits,
+    block: diff?.block ?? null,
+    ts: diff?.ts ?? null,
     source: 'evidence/gates.json',
   };
-
-  // 4. Chain liveness probe (audit C3): pinned eval() on a wide circuit.
-  //    Proves the on-chain path is alive. NOT corroboration of this rule.
-  let liveness: DeterminationResult['liveness'] = null;
-  let corroboration: DeterminationResult['corroboration'] = null;
-
-  if (REGISTRY.circuit.status === 'live' && REGISTRY.circuit.processor && REGISTRY.circuit.circuitId !== null) {
-    // FR-04 — real corroboration: evaluate the actual BISP circuit and compare.
-    try {
-      const onChain = (await pinnedRead({
-        address: REGISTRY.circuit.processor as `0x${string}`,
-        abi: processorAbi,
-        functionName: 'eval',
-        args: [BigInt(REGISTRY.circuit.circuitId), packed],
-        blockHash: head.hash,
-      })) as string;
-      const ocBit = bitsFromPacked(onChain as `0x${string}`, 1)[0]!;
-      const localBit = outs[0]!;
-      corroboration = { compared: true, matches: ocBit === localBit };
-      if (!ocBit) {
-        // FR-04: withhold on disagreement rather than shipping a verdict.
-        return finalize({
-          decision: 'WITHHELD',
-          withholdReason: 'disagreement' as const,
-          v, packed, outs,
-          head, attestation, liveness: { processor: REGISTRY.circuit.processor, circuitId: REGISTRY.circuit.circuitId, onChainOutput: onChain, pinned: true, outcome: 'disagreement' as LivenessOutcome },
-          corroboration,
-        });
-      }
-      liveness = {
-        processor: REGISTRY.circuit.processor,
-        circuitId: REGISTRY.circuit.circuitId,
-        onChainOutput: onChain,
-        pinned: true,
-        outcome: 'ok',
-      };
-    } catch (e) {
-      liveness = {
-        processor: REGISTRY.circuit.processor,
-        circuitId: REGISTRY.circuit.circuitId,
-        onChainOutput: '0x',
-        pinned: false,
-        outcome: /rate|429|timeout|fetch/i.test((e as Error).message) ? 'rpc_unreachable' : 'drift',
-      };
-    }
-  } else {
-    // Compiled mode — probe the wide stand-in circuit for liveness only.
-    const probe = REGISTRY.livenessProbe;
-    try {
-      const onChain = (await pinnedRead({
-        address: probe.processor,
-        abi: processorAbi,
-        functionName: 'eval',
-        args: [BigInt(probe.circuitId), packed],
-        blockHash: head.hash,
-      })) as string;
-      liveness = {
-        processor: probe.processor,
-        circuitId: probe.circuitId,
-        onChainOutput: onChain,
-        pinned: true,
-        outcome: 'ok',
-      };
-    } catch (e) {
-      liveness = {
-        processor: probe.processor,
-        circuitId: probe.circuitId,
-        onChainOutput: '0x',
-        pinned: false,
-        outcome: /rate|429|timeout|fetch/i.test((e as Error).message) ? 'rpc_unreachable' : 'drift',
-      };
-    }
-  }
-
-  return finalize({
-    decision, v, packed, outs,
-    head, attestation, liveness, corroboration,
-  });
 }
 
-/** Ledger append + persistence + result assembly (shared by both paths). */
-function finalize(a: {
+/** FR-03: reject vectors outside the declared range before they touch the circuit. */
+export function validate(input: unknown): BispVector {
+  if (!input || typeof input !== 'object') throw new ValidationError('vector required');
+  const v = input as Record<string, unknown>;
+  if (typeof v.pmt !== 'number' || !Number.isInteger(v.pmt) || v.pmt < 0 || v.pmt > 100) {
+    throw new ValidationError('pmt must be an integer 0..100');
+  }
+  const flags = ['disabledMember', 'govtEmployee', 'govtEmployeeSpouse', 'largeLandholder'] as const;
+  for (const f of flags) {
+    if (typeof v[f] !== 'boolean') throw new ValidationError(`${f} must be a boolean`);
+  }
+  if (v.ruleId !== undefined && typeof v.ruleId !== 'string') throw new ValidationError('ruleId must be a string');
+  return {
+    pmt: v.pmt,
+    disabledMember: v.disabledMember as boolean,
+    govtEmployee: v.govtEmployee as boolean,
+    govtEmployeeSpouse: v.govtEmployeeSpouse as boolean,
+    largeLandholder: v.largeLandholder as boolean,
+  };
+}
+
+/**
+ * Recompute a decision from a vector — used live and on receipt
+ * re-verification (FR-06). Pure: no chain access. The netlist's answer is
+ * checked against the rule's independent description on every call.
+ */
+export function recompute(rule: CompiledRule, v: BispVector): { bits: boolean[]; decision: Verdict; packed: `0x${string}` } {
+  const packed = packBisp(v);
+  const bits = evalCombinational(rule.records, rule.nIn, rule.nOut, bitsFromPacked(packed, rule.nIn));
+  if (rule.describe(v) !== bits[0]) {
+    throw new Error(`invariant violated: ${rule.ruleId} netlist disagrees with its description`);
+  }
+  return { bits, decision: bits[0] ? 'ELIGIBLE' : 'NOT_ELIGIBLE', packed };
+}
+
+/** Did this call fail because the CONTRACT refused, rather than the node? */
+function isRevert(err: unknown): boolean {
+  if (err instanceof ExecutionRevertedError) return true;
+  const walk = (err as { walk?: unknown } | null)?.walk;
+  if (typeof walk !== 'function') return false;
+  const found = (walk as (fn: (e: unknown) => boolean) => unknown).call(err, (e) => e instanceof ExecutionRevertedError);
+  return found !== null && found !== undefined;
+}
+
+async function probeLiveness(c: PublicClient, packed: `0x${string}`, blockHash: `0x${string}`): Promise<NonNullable<DeterminationResult['liveness']>> {
+  const base = { processor: LIVENESS_PROBE.processor, circuitId: LIVENESS_PROBE.circuitId };
+  try {
+    const onChainOutput = (await pinnedRead({
+      client: c,
+      address: LIVENESS_PROBE.processor,
+      abi: processorAbi,
+      functionName: 'eval',
+      args: [BigInt(LIVENESS_PROBE.circuitId), packed],
+      blockHash,
+    })) as string;
+    return { ...base, onChainOutput, outcome: 'ok' };
+  } catch (e) {
+    return { ...base, onChainOutput: '0x', outcome: isRevert(e) ? 'probe_reverted' : 'rpc_unreachable' };
+  }
+}
+
+interface FinalizeInput {
   decision: Decision;
-  withholdReason?: 'disagreement';
+  withholdReason: WithholdReason | null;
+  rule: CompiledRule;
   v: BispVector;
   packed: `0x${string}`;
   outs: boolean[];
   head: { number: bigint; hash: string };
-  attestation: DeterminationResult['attestation'];
+  attestation: EngineAttestation;
   liveness: DeterminationResult['liveness'];
+  fr02: Fr02State | null;
   corroboration: DeterminationResult['corroboration'];
-}): DeterminationResult {
+}
+
+/** Ledger append + persistence + result assembly (shared by every path). */
+function finalize(a: FinalizeInput): DeterminationResult {
+  const { rule } = a;
   const payload = {
+    ruleId: rule.ruleId,
+    ruleLabel: rule.label,
     vector: a.v,
     packed: a.packed,
     decision: a.decision,
+    withholdReason: a.withholdReason,
+    localDecision: a.outs[0] ? 'ELIGIBLE' : 'NOT_ELIGIBLE',
     localOutputBits: a.outs,
-    netlistSha256: REGISTRY.netlistSha256,
-    ruleId: REGISTRY.ruleId,
+    netlistSha256: rule.netlistSha256,
     blockNumber: a.head.number.toString(),
     blockHash: a.head.hash,
-    liveness: a.liveness ? { ...a.liveness } : null,
+    liveness: a.liveness,
+    fr02: a.fr02,
     corroboration: a.corroboration,
   };
   const entry = append('determination', payload);
@@ -284,8 +217,8 @@ function finalize(a: {
     `INSERT INTO determinations
      (seq, ts, pmt, disabledMember, govtEmployee, govtEmployeeSpouse, largeLandholder,
       decision, localOut, corroboratedBy, corroboratingCircuit, blockHash, blockNumber,
-      netlistSha256, ledgerHash)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      netlistSha256, ledgerHash, ruleId, withholdReason)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     entry.seq,
     entry.ts,
@@ -296,62 +229,125 @@ function finalize(a: {
     a.v.largeLandholder ? 1 : 0,
     a.decision,
     a.outs[0] ? 1 : 0,
-    a.liveness ? a.liveness.processor : null,
-    a.liveness ? a.liveness.circuitId : null,
+    a.corroboration ? rule.circuit.processor : a.liveness ? a.liveness.processor : null,
+    a.corroboration ? rule.circuit.circuitId : a.liveness ? a.liveness.circuitId : null,
     a.head.hash,
     Number(a.head.number),
-    REGISTRY.netlistSha256,
+    rule.netlistSha256,
     entry.hash,
+    rule.ruleId,
+    a.withholdReason,
   );
 
-  const receiptId = `DET-${entry.seq}-${entry.hash.slice(0, 8)}`;
   return {
     decision: a.decision,
     withholdReason: a.withholdReason,
+    rule: { ruleId: rule.ruleId, label: rule.label, title: rule.version.title },
     vector: unpackBisp(a.packed),
     packed: a.packed,
+    localDecision: a.outs[0] ? 'ELIGIBLE' : 'NOT_ELIGIBLE',
     localOutputBits: a.outs,
-    netlistSha256: REGISTRY.netlistSha256,
-    gateCount: REGISTRY.gateCount,
-    byteLength: REGISTRY.byteLength,
+    netlistSha256: rule.netlistSha256,
+    gateCount: rule.gateCount,
+    byteLength: rule.byteLength,
     block: { number: a.head.number.toString(), hash: a.head.hash },
     attestation: a.attestation,
     liveness: a.liveness,
+    fr02: a.fr02,
     corroboration: a.corroboration,
     ledgerHash: entry.hash,
     ledgerPrevHash: entry.prevHash,
     ledgerSeq: entry.seq,
-    receipt: receiptId,
+    receipt: `DET-${entry.seq}-${entry.hash.slice(0, 8)}`,
   };
 }
 
-export function recentDeterminations(limit = 50) {
-  return db
-    .prepare<[number], Record<string, unknown>>(
-      'SELECT * FROM determinations ORDER BY seq DESC LIMIT ?',
-    )
-    .all(limit);
+export async function determine(input: unknown, opts: { client?: PublicClient } = {}): Promise<DeterminationResult> {
+  const v = validate(input);
+  const ruleId = (input as { ruleId?: unknown }).ruleId;
+  let rule: CompiledRule;
+  try {
+    rule = getRule(typeof ruleId === 'string' && ruleId ? ruleId : PUBLISHED_RULE_ID);
+  } catch (e) {
+    if (e instanceof UnknownRuleError) throw new ValidationError(e.message);
+    throw e;
+  }
+
+  // 1. Decision — the compiled netlist, locally. Deterministic, pure.
+  const { bits: outs, decision, packed } = recompute(rule, v);
+
+  // 2. Pin the receipt to a block.
+  const c = opts.client ?? client;
+  const head = await c.getBlock({ blockTag: 'latest' });
+
+  // 3. Attestation — from the differential artifact, never asserted blindly.
+  const attestation = engineAttestation();
+
+  const live = rule.circuit.status === 'live' && rule.circuit.processor !== null && rule.circuit.circuitId !== null;
+
+  if (live) {
+    // ---- LIVE RULE: FR-02, then FR-04. No corroboration, no determination. ----
+    const fr02 = await ensureNetlistVerified(rule, { client: c });
+    if (fr02.status === 'mismatch') {
+      return finalize({ decision: 'WITHHELD', withholdReason: 'netlist_mismatch', rule, v, packed, outs, head, attestation, liveness: null, fr02, corroboration: null });
+    }
+    if (fr02.status !== 'verified') {
+      throw new CorroborationUnavailableError('the live circuit could not be byte-checked right now — no determination issued');
+    }
+    let onChain: string;
+    try {
+      onChain = (await pinnedRead({
+        client: c,
+        address: rule.circuit.processor as `0x${string}`,
+        abi: processorAbi,
+        functionName: 'eval',
+        args: [BigInt(rule.circuit.circuitId as number), packed],
+        blockHash: head.hash,
+      })) as string;
+    } catch {
+      throw new CorroborationUnavailableError('the live circuit could not be evaluated on chain right now — no determination issued');
+    }
+    const chainBits = bitsFromPacked(onChain as `0x${string}`, rule.nOut);
+    const matches = chainBits.length === outs.length && chainBits.every((bit, i) => bit === outs[i]);
+    const corroboration = { compared: true as const, matches, onChainOutput: onChain, blockHash: head.hash };
+    if (!matches) {
+      return finalize({ decision: 'WITHHELD', withholdReason: 'disagreement', rule, v, packed, outs, head, attestation, liveness: null, fr02, corroboration });
+    }
+    return finalize({ decision, withholdReason: null, rule, v, packed, outs, head, attestation, liveness: null, fr02, corroboration });
+  }
+
+  // ---- COMPILED RULE: local decision + engine attestation + liveness probe. ----
+  const liveness = await probeLiveness(c, packed, head.hash);
+  return finalize({ decision, withholdReason: null, rule, v, packed, outs, head, attestation, liveness, fr02: null, corroboration: null });
+}
+
+export function recentDeterminations(limit = 50): Record<string, unknown>[] {
+  return db.prepare<[number], Record<string, unknown>>('SELECT * FROM determinations ORDER BY seq DESC LIMIT ?').all(limit);
 }
 
 export interface RecomputeResult {
   row: Record<string, unknown>;
-  recomputed: { decision: Decision; localOut: number; matches: boolean };
+  ruleId: string;
+  label: RuleLabel;
+  withheld: boolean;
+  withholdReason: WithholdReason | null;
+  /** matches is null when no verdict was recorded (an offline-seeded vector) */
+  recomputed: { decision: Verdict; localOut: number; matches: boolean | null };
 }
 
 /**
- * FR-06 — receipt re-verification NEVER reads back the stored verdict:
- * the decision is recomputed from the stored inputs by the compiled netlist
- * and compared against the cached column.
+ * FR-06 — receipt re-verification NEVER reads back the stored verdict.
+ * The decision is recomputed from the stored inputs, by the rule version
+ * recorded on the row, and compared with what was recorded at the time.
+ * For a withheld determination what must still hold is the local result it
+ * was withheld from.
  */
 export function reverify(idOrReceipt: string): RecomputeResult | null {
-  const seq = idOrReceipt.startsWith('DET-')
-    ? Number(idOrReceipt.split('-')[1])
-    : Number(idOrReceipt);
-  if (!Number.isInteger(seq)) return null;
-  const row = db
-    .prepare<[number], Record<string, unknown>>('SELECT * FROM determinations WHERE seq = ?')
-    .get(seq);
+  const seq = /^DET-(\d+)-/.test(idOrReceipt) ? Number(/^DET-(\d+)/.exec(idOrReceipt)![1]) : Number(idOrReceipt);
+  if (!Number.isInteger(seq) || seq < 1) return null;
+  const row = db.prepare<[number], Record<string, unknown>>('SELECT * FROM determinations WHERE seq = ?').get(seq);
   if (!row) return null;
+  const rule = getRule(String(row.ruleId ?? PUBLISHED_RULE_ID));
   const v: BispVector = {
     pmt: Number(row.pmt),
     disabledMember: Number(row.disabledMember) === 1,
@@ -359,13 +355,21 @@ export function reverify(idOrReceipt: string): RecomputeResult | null {
     govtEmployeeSpouse: Number(row.govtEmployeeSpouse) === 1,
     largeLandholder: Number(row.largeLandholder) === 1,
   };
-  const { decision } = recompute(v);
+  const { decision } = recompute(rule, v);
+  const stored = String(row.decision);
+  const withheld = stored === 'WITHHELD';
+  const localOut = decision === 'ELIGIBLE' ? 1 : 0;
+  const noVerdict = stored === 'SEEDED_OFFLINE';
   return {
     row,
+    ruleId: rule.ruleId,
+    label: rule.label,
+    withheld,
+    withholdReason: withheld ? ((row.withholdReason as WithholdReason | null) ?? 'disagreement') : null,
     recomputed: {
       decision,
-      localOut: decision === 'ELIGIBLE' ? 1 : 0,
-      matches: decision === row.decision,
+      localOut,
+      matches: noVerdict ? null : withheld ? localOut === Number(row.localOut) : decision === stored,
     },
   };
 }

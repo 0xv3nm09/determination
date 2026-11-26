@@ -11,22 +11,41 @@
  *   bit 9      govtEmployeeSpouse
  *   bit 10     largeLandholder
  *
- * Rule (v2 — audit C1): threshold constants corrected to the published
- * values. BISP Kafaalat: cut-off 32, relaxed to 37 where the household
- * contains a differently abled person. The independent description of the
- * rule lives in src/description/bisp.ts — written from the publication with
- * its own literals; this compiler shares nothing with it (FR-07).
+ * Rule shape, with cut-offs as parameters:
  *
- *   eligible = (pmt ≤ 32 ∨ (disabledMember ∧ pmt ≤ 37))
+ *   eligible = (pmt ≤ standard ∨ (disabledMember ∧ pmt ≤ pwd))
  *              ∧ ¬govtEmployee ∧ ¬govtEmployeeSpouse ∧ ¬largeLandholder
+ *
+ * The PUBLISHED cut-offs (BISP Kafaalat: 32, relaxed to 37 where the
+ * household contains a differently abled person) live in BISP_THRESHOLDS
+ * and the registry. The independent description of the published rule
+ * lives in src/description/bisp.ts — written from the publication with its
+ * own literals. This compiler shares nothing with it, in either direction
+ * (FR-07; guarded by src/verify/description-isolation.ts).
+ *
+ * Determinism: for BISP_THRESHOLDS the compiler emits the frozen published
+ * artifact byte-for-byte (pinned by test/registry.test.ts). Other cut-offs
+ * go through the same synthesis.
  */
 
 import { encodeNetlist, type NandRecord, type NetlistRecord } from '../engine/netlist.js';
 
-export const BISP_THRESHOLDS = { standard: 32, pwd: 37 } as const;
+export interface Thresholds {
+  /** pmt ≤ standard qualifies every household */
+  standard: number;
+  /** pmt ≤ pwd qualifies a household with a differently abled member */
+  pwd: number;
+}
+
+/** The published BISP Kafaalat cut-offs. */
+export const BISP_THRESHOLDS = { standard: 32, pwd: 37 } as const satisfies Thresholds;
 
 export const BISP_NIN = 11;
 export const BISP_NOUT = 1;
+
+/** Signal indices of the two constants in TapeOut's signal numbering. */
+const CONST_ZERO = 0;
+const CONST_ONE = 1;
 
 export interface BispVector {
   pmt: number;
@@ -36,6 +55,14 @@ export interface BispVector {
   largeLandholder: boolean;
 }
 
+export interface CompiledCircuit {
+  thresholds: Readonly<Thresholds>;
+  records: NetlistRecord[];
+  netlist: `0x${string}`;
+  gateCount: number;
+  byteLength: number;
+}
+
 /** NAND IR builder — allocates gate outputs sequentially in topological order. */
 class NandBuilder {
   records: NandRecord[] = [];
@@ -43,6 +70,16 @@ class NandBuilder {
 
   constructor(nIn: number) {
     this.next = 2 + nIn; // gate i output = 2 + nIn + i
+  }
+
+  /** Signal index of the PMT input bit i (input pin i = signal 2+i). */
+  pmt(i: number): number {
+    return 2 + i;
+  }
+
+  /** Output signal of the most recently allocated gate. */
+  get last(): number {
+    return this.next - 1;
   }
 
   g(a: number, b: number): number {
@@ -63,49 +100,91 @@ class NandBuilder {
   or(x: number, y: number): number {
     return this.g(this.not(x), this.not(y));
   }
+}
 
-  build(): NetlistRecord[] {
-    return this.records;
+/**
+ * `pmt ≥ k`, over the PMT bits pmt(0..hi). Returns the output signal, or a
+ * constant signal when the comparison is trivially true / false.
+ *
+ * Recursion on the top bit of k:
+ *   k_top = 1  →  pmt ≥ k  ⇔  p_top ∧ (rest ≥ k_rest)
+ *   k_top = 0  →  pmt ≥ k  ⇔  p_top ∨ (rest ≥ k)
+ *   k = 0      →  always true        k > 2^(hi+1) − 1  →  never true
+ */
+function ge(b: NandBuilder, k: number, hi: number): number {
+  if (k <= 0) return CONST_ONE;
+  if (k > 2 ** (hi + 1) - 1) return CONST_ZERO;
+  if (hi === 1 && k === 1) {
+    // OR of the two lowest bits. The operand order is FIXED: the published
+    // artifact was frozen with this exact encoding and must not drift when
+    // the compiler is refactored (pinned byte-for-byte in test/registry.test.ts).
+    return b.or(b.pmt(0), b.pmt(1));
+  }
+  const top = (k >> hi) & 1;
+  const sub = ge(b, k & (2 ** hi - 1), hi - 1);
+  if (top === 1) {
+    // p_top ∧ true simplifies to p_top
+    return sub === CONST_ONE ? b.pmt(hi) : b.and(b.pmt(hi), sub);
+  }
+  return b.or(b.pmt(hi), sub);
+}
+
+/** `pmt ≤ t`, as a signal or a constant. */
+function le(b: NandBuilder, t: number): number {
+  const g = ge(b, t + 1, 6);
+  if (g === CONST_ONE) return CONST_ZERO; // pmt ≥ t+1 always → never ≤ t
+  if (g === CONST_ZERO) return CONST_ONE; // pmt ≥ t+1 never  → always ≤ t
+  return b.not(g);
+}
+
+function assertThresholds(t: Readonly<Thresholds>): void {
+  for (const [name, value] of Object.entries(t)) {
+    if (!Number.isInteger(value) || value < 0 || value > 127) {
+      throw new Error(`threshold ${name} must be an integer 0..127 (7-bit PMT), got ${String(value)}`);
+    }
   }
 }
 
-/** Compile the rule to a netlist. Pure function; deterministic bytes. */
-export function compileBisp(): { records: NetlistRecord[]; netlist: `0x${string}`; gateCount: number } {
+/**
+ * Compile the rule to a netlist. Pure function; deterministic bytes for any
+ * given cut-offs. Defaults to the published cut-offs.
+ */
+export function compileBisp(thresholds: Readonly<Thresholds> = BISP_THRESHOLDS): CompiledCircuit {
+  assertThresholds(thresholds);
   const b = new NandBuilder(BISP_NIN);
-  const pmt = (i: number) => 2 + i; // pmt bit i = input pin i
-  const disabled = 2 + 7;
-  const govt = 2 + 8;
-  const spouse = 2 + 9;
-  const land = 2 + 10;
+  const disabled = b.pmt(7);
+  const govt = b.pmt(8);
+  const spouse = b.pmt(9);
+  const land = b.pmt(10);
 
-  // ---- le32 = ¬(pmt ≥ 33) --------------------------------------------
-  // pmt ≥ 33 = b6 ∨ (b5 ∧ (b0 ∨ b1 ∨ b2 ∨ b3 ∨ b4))
-  const lowAny = b.or(pmt(4), b.or(pmt(3), b.or(pmt(2), b.or(pmt(0), pmt(1)))));
-  const ge33 = b.or(pmt(6), b.and(pmt(5), lowAny));
-  const le32 = b.not(ge33);
+  const leStandard = le(b, thresholds.standard);
 
-  // ---- le37 = ¬(pmt ≥ 38) --------------------------------------------
-  // 38 = 0b0100110 → pmt ≥ 38 = b6 ∨ (b5 ∧ (b4 ∨ b3 ∨ (b2 ∧ b1)))
-  //   low5 = 6 → b2∧b1 ✓ ; low5 = 5 (b2,b0) → false ✓ ; low5 = 8 → b3 ✓
-  const ge38Low = b.or(pmt(4), b.or(pmt(3), b.and(pmt(2), pmt(1))));
-  const ge38 = b.or(pmt(6), b.and(pmt(5), ge38Low));
-  const le37 = b.not(ge38);
-
-  // ---- income = le32 ∨ (disabled ∧ le37) ------------------------------
-  const pwdIncome = b.and(disabled, le37);
-  const income = b.or(le32, pwdIncome);
+  let income: number;
+  if (thresholds.pwd > thresholds.standard) {
+    const lePwd = le(b, thresholds.pwd);
+    const pwdIncome = lePwd === CONST_ONE ? disabled : b.and(disabled, lePwd);
+    income = leStandard === CONST_ONE ? CONST_ONE : b.or(leStandard, pwdIncome);
+  } else {
+    // No relaxation: the PWD term would be implied by the standard cut-off.
+    income = leStandard;
+  }
 
   // ---- exclusions ------------------------------------------------------
   const excluded = b.or(b.or(govt, spouse), land);
   const clean = b.not(excluded);
 
-  // ---- eligible — MUST be the last gate (last nOut signals = outputs) --
-  b.and(income, clean);
+  // ---- eligible = income ∧ clean — MUST be produced by the last gate ----
+  // (the last nOut signals are the circuit outputs)
+  let eligible: number;
+  if (income === CONST_ZERO) eligible = CONST_ZERO;
+  else if (income === CONST_ONE) eligible = clean;
+  else eligible = b.and(income, clean);
+  if (eligible !== b.last) {
+    // buffer into the final gate: NAND(x,x) twice is identity, also for constants
+    b.not(b.not(eligible));
+  }
 
-  const records = b.build();
-  return {
-    records,
-    netlist: encodeNetlist(records),
-    gateCount: records.length,
-  };
+  const records = b.records;
+  const netlist = encodeNetlist(records);
+  return { thresholds: { ...thresholds }, records, netlist, gateCount: records.length, byteLength: (netlist.length - 2) / 2 };
 }

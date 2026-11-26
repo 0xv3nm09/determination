@@ -1,0 +1,435 @@
+/**
+ * The HTTP API. Everything the web app and a third party can read.
+ *
+ * `buildApp()` returns a Fastify instance that is NOT listening, so tests
+ * can drive it with `inject()`. src/server/index.ts starts it.
+ *
+ * Write paths: POST /api/verify (ledger append), POST /api/sweep,
+ * POST /api/drift, POST /api/circuits/:p/scan. None of them signs
+ * anything. The only code that signs lives in src/tapeout and src/anchor
+ * and is reached solely from the CLI, behind the spend guard.
+ */
+import Fastify, { type FastifyInstance } from 'fastify';
+import fastifyStatic from '@fastify/static';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { keccak256, toBytes } from 'viem';
+import { FACTORY, ORDERGUARD, client } from '../chain/client.js';
+import { beaconAbi, factoryAbi, processorAbi } from '../chain/abi.js';
+import { readGates } from '../verify/gates-artifact.js';
+import { PUBLISHED_RULE_ID, listRules, publishedRule, registryIntegrity, type CompiledRule } from '../registry/rules.js';
+import { ensureNetlistVerified, fr02State } from '../registry/fr02.js';
+import { append, entries, verifyChain } from './ledger.js';
+import { anchorStatus, type AnchorStatus } from './anchor.js';
+import {
+  CorroborationUnavailableError,
+  ValidationError,
+  determine,
+  recentDeterminations,
+  reverify,
+} from './verify.js';
+import { latestSweep, legsLabel, listSweeps, runSweep, sweepById, sweepCsv, sweepRows, type RowStatus } from './sweep.js';
+import { computeDrift, driftCsv } from './drift.js';
+import { scanProcessor } from './census.js';
+import { db } from './db.js';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const dataDir = path.resolve(here, '../../data');
+const snapshotPath = path.join(dataDir, 'health-snapshot.json');
+const webDist = path.resolve(here, '../../web/dist');
+
+const isAddr = (s: string): s is `0x${string}` => /^0x[0-9a-fA-F]{40}$/.test(s);
+
+// ---------- rate limiting: per key, per minute, in memory ----------
+const hits = new Map<string, { n: number; reset: number }>();
+function rateLimited(key: string, limit: number): boolean {
+  const now = Date.now();
+  if (hits.size > 10_000) {
+    // prune expired windows so the map can't grow unbounded under spoofed keys
+    for (const [k, v] of hits) if (now > v.reset) hits.delete(k);
+  }
+  const h = hits.get(key);
+  if (!h || now > h.reset) {
+    hits.set(key, { n: 1, reset: now + 60_000 });
+    return false;
+  }
+  h.n++;
+  return h.n > limit;
+}
+const VERIFY_PER_MIN = Number(process.env.RATE_LIMIT_PER_MIN ?? 30);
+/** An on-chain sweep is 1,616 RPC calls — it is never something to hammer. */
+const CHAIN_SWEEP_PER_MIN = 3;
+
+// ---------- kv ----------
+function kvGet(key: string): string | null {
+  return db.prepare<[string], { value: string }>('SELECT value FROM kv WHERE key = ?').get(key)?.value ?? null;
+}
+function kvSet(key: string, value: string): void {
+  db.prepare('INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, value);
+}
+
+// ---------- FR-11: processor implementation drift ----------
+// EIP-1967 beacon slot — computed, never hardcoded: keccak256("eip1967.proxy.beacon") - 1
+const EIP1967_BEACON_SLOT = (() => {
+  const h = BigInt(keccak256(toBytes('eip1967.proxy.beacon')));
+  return ('0x' + (h - 1n).toString(16).padStart(64, '0')) as `0x${string}`;
+})();
+
+/**
+ * OrderGuard is a beacon proxy: implementation() lives on the BEACON, and
+ * reverts on the proxy itself. Read the slot, resolve the beacon, read the
+ * implementation there.
+ */
+async function readImplementation(): Promise<{
+  value: string | null;
+  beacon: string | null;
+  readStatus: 'ok' | 'not_proxy' | 'read_failed';
+}> {
+  try {
+    const raw = (await client.getStorageAt({ address: ORDERGUARD, slot: EIP1967_BEACON_SLOT })) ?? '0x';
+    const beacon = ('0x' + raw.slice(26).padStart(40, '0')) as `0x${string}`;
+    if (/^0x0{40}$/.test(beacon)) return { value: null, beacon: null, readStatus: 'not_proxy' };
+    const impl = await client.readContract({ address: beacon, abi: beaconAbi, functionName: 'implementation' });
+    return { value: impl as string, beacon, readStatus: 'ok' };
+  } catch {
+    return { value: null, beacon: null, readStatus: 'read_failed' };
+  }
+}
+
+/** Drift is DETECTED against a stored baseline, not merely observed. */
+function driftStatus(
+  current: string | null,
+  readStatus: 'ok' | 'not_proxy' | 'read_failed',
+): { value: string | null; readStatus: 'ok' | 'not_proxy' | 'read_failed'; baseline: string | null; changed: boolean } {
+  if (current === null || readStatus !== 'ok') {
+    return { value: current, readStatus, baseline: kvGet('implBaseline'), changed: false };
+  }
+  let baseline = kvGet('implBaseline');
+  if (!baseline) {
+    kvSet('implBaseline', current); // freeze on first observation
+    baseline = current;
+  }
+  return { value: current, readStatus, baseline, changed: baseline.toLowerCase() !== current.toLowerCase() };
+}
+
+// ---------- health (cached; the public RPC is rate-limited) ----------
+let healthCache: { at: number; data: unknown } | null = null;
+const HEALTH_TTL = 15_000;
+
+function writeSnapshot(data: unknown): void {
+  try {
+    mkdirSync(dataDir, { recursive: true });
+    writeFileSync(snapshotPath, JSON.stringify({ at: Date.now(), data }));
+  } catch {
+    /* best-effort */
+  }
+}
+
+function readSnapshot(): { at: number; data: unknown } | null {
+  try {
+    if (!existsSync(snapshotPath)) return null;
+    return JSON.parse(readFileSync(snapshotPath, 'utf8')) as { at: number; data: unknown };
+  } catch {
+    return null;
+  }
+}
+
+export function ruleView(rule: CompiledRule) {
+  return {
+    ruleId: rule.ruleId,
+    label: rule.label,
+    title: rule.version.title,
+    note: rule.version.note,
+    ruleText: rule.ruleText,
+    citation: rule.version.citation,
+    pins: rule.pins,
+    nIn: rule.nIn,
+    nOut: rule.nOut,
+    thresholds: { ...rule.version.thresholds },
+    gateCount: rule.gateCount,
+    byteLength: rule.byteLength,
+    netlistSha256: rule.netlistSha256,
+    netlistHex: rule.netlist,
+    checkedAgainst: rule.checkedAgainst,
+    circuit: {
+      status: rule.circuit.status,
+      processor: rule.circuit.processor,
+      circuitId: rule.circuit.circuitId,
+      problem: rule.circuit.problem,
+      tapedAt: rule.circuit.record?.tapedAt ?? null,
+      tapeoutTx: rule.circuit.record?.tapeoutTx ?? null,
+    },
+  };
+}
+
+async function computeHealth(anchor: Promise<AnchorStatus>) {
+  const head = await client.getBlock({ blockTag: 'latest' });
+  const [cpuCount, isCpu, sealed, nextId, chainId] = await Promise.all([
+    client.readContract({ address: FACTORY, abi: factoryAbi, functionName: 'cpuCount' }),
+    client.readContract({ address: FACTORY, abi: factoryAbi, functionName: 'isCPU', args: [ORDERGUARD] }),
+    client.readContract({ address: FACTORY, abi: factoryAbi, functionName: 'isSealed' }),
+    client.readContract({ address: ORDERGUARD, abi: processorAbi, functionName: 'nextId' }),
+    client.getChainId(),
+  ]);
+  const impl = await readImplementation();
+
+  const rules = listRules();
+  // FR-02 for every live rule — refreshed here so the status is never stale.
+  const fr02: Record<string, unknown> = {};
+  for (const r of rules) {
+    if (r.circuit.status === 'live') fr02[r.ruleId] = await ensureNetlistVerified(r);
+  }
+  return {
+    ok: true,
+    chainId,
+    block: { number: head.number.toString(), hash: head.hash, ts: Number(head.timestamp) * 1000 },
+    factory: { address: FACTORY, cpuCount: cpuCount.toString(), sealed },
+    processor: {
+      address: ORDERGUARD,
+      nextId: nextId.toString(),
+      implementation: impl.value,
+      beacon: impl.beacon,
+      drift: driftStatus(impl.value, impl.readStatus),
+    },
+    integrity: registryIntegrity(),
+    registry: ruleView(publishedRule()),
+    rules: rules.map(ruleView),
+    fr02,
+    ledger: verifyChain(),
+    sweep: latestSweep(PUBLISHED_RULE_ID),
+    gates: readGates(),
+    anchor: await anchor,
+  };
+}
+
+async function health() {
+  if (healthCache && Date.now() - healthCache.at < HEALTH_TTL) return healthCache.data;
+  const data = await computeHealth(anchorStatus());
+  healthCache = { at: Date.now(), data };
+  writeSnapshot(data); // offline fallback artifact (audit H3)
+  return data;
+}
+
+export async function buildApp(): Promise<FastifyInstance> {
+  const integrity = registryIntegrity();
+  if (!integrity.ok) {
+    throw new Error(`registry integrity failed: ${integrity.problems.join('; ')}`);
+  }
+
+  const app = Fastify({ logger: false, bodyLimit: 16 * 1024 });
+
+  // ---------- status ----------
+  app.get('/api/health', async () => {
+    try {
+      return await health();
+    } catch (e) {
+      // Serve the last good snapshot, clearly flagged unverified.
+      const snap = readSnapshot();
+      return { ok: false, stale: snap?.data ?? null, staleAt: snap?.at ?? null, error: (e as Error).message.slice(0, 200) };
+    }
+  });
+
+  // ---------- determination ----------
+  app.post('/api/verify', async (req, reply) => {
+    if (rateLimited(`verify:${req.ip}`, VERIFY_PER_MIN)) {
+      return reply.code(429).send({ error: 'rate limit — determinations are capped per minute' });
+    }
+    try {
+      return await determine(req.body);
+    } catch (e) {
+      if (e instanceof ValidationError) return reply.code(400).send({ error: e.message });
+      if (e instanceof CorroborationUnavailableError) return reply.code(503).send({ error: e.message });
+      return reply.code(502).send({ error: (e as Error).message.slice(0, 300) });
+    }
+  });
+
+  app.get('/api/determinations', async (req) => {
+    const q = req.query as { limit?: string };
+    return { items: recentDeterminations(Math.min(Number(q.limit ?? 50) || 50, 200)) };
+  });
+
+  // FR-06: receipt re-verification RECOMPUTES from the stored inputs.
+  app.get('/api/determinations/:id', async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const result = reverify(id);
+    if (!result) return reply.code(404).send({ error: 'no such determination' });
+    return result;
+  });
+
+  // ---------- ledger ----------
+  app.get('/api/ledger', async (req) => {
+    const q = req.query as { limit?: string };
+    return { verification: verifyChain(), items: entries(Math.min(Number(q.limit ?? 100) || 100, 500)) };
+  });
+
+  /** The whole chain, oldest first — for third-party verification and anchor checks. */
+  app.get('/api/ledger/export', async () => ({ verification: verifyChain(), items: entries(1_000_000).reverse() }));
+
+  app.get('/api/ledger/:seq', async (req, reply) => {
+    const { seq } = req.params as { seq: string };
+    const n = Number(seq);
+    if (!Number.isInteger(n) || n < 1) return reply.code(400).send({ error: 'bad seq' });
+    const all = db
+      .prepare<[number, number, number], Record<string, unknown>>(
+        'SELECT seq, ts, kind, payload, prevHash, hash FROM ledger WHERE seq IN (?, ?, ?)',
+      )
+      .all(n - 1 < 1 ? 0 : n - 1, n, n + 1);
+    const entry = all.find((r) => Number(r.seq) === n);
+    if (!entry) return reply.code(404).send({ error: 'no such entry' });
+    return {
+      entry: { ...entry, payload: JSON.parse(entry.payload as string) },
+      prev: all.find((r) => Number(r.seq) === n - 1) ?? null,
+      next: all.find((r) => Number(r.seq) === n + 1) ?? null,
+      chain: verifyChain(),
+    };
+  });
+
+  // ---------- registry ----------
+  app.get('/api/registry', () => ({
+    published: ruleView(publishedRule()),
+    versions: listRules().map(ruleView),
+    integrity: registryIntegrity(),
+  }));
+
+  app.get('/api/gates', () => readGates());
+
+  // ---------- exhaustive sweep (FR-07 / FR-08, Addition 1) ----------
+  app.post('/api/sweep', async (req, reply) => {
+    const body = (req.body ?? {}) as { ruleId?: unknown; onChain?: unknown };
+    const ruleId = typeof body.ruleId === 'string' ? body.ruleId : PUBLISHED_RULE_ID;
+    const onChain = body.onChain === true;
+    if (onChain && rateLimited(`sweep:chain:${req.ip}`, CHAIN_SWEEP_PER_MIN)) {
+      return reply.code(429).send({ error: 'an on-chain sweep is 1,616 chain reads — limited to a few per minute' });
+    }
+    try {
+      const summary = await runSweep(ruleId, { onChain });
+      return { ...summary, legsLabel: legsLabel(summary) };
+    } catch (e) {
+      return reply.code(400).send({ error: (e as Error).message });
+    }
+  });
+
+  app.get('/api/sweeps', async (req) => {
+    const q = req.query as { ruleId?: string };
+    return { sweeps: listSweeps(q.ruleId).map((s) => ({ ...s, legsLabel: legsLabel(s) })) };
+  });
+
+  app.get('/api/counterexamples', async (req, reply) => {
+    const q = req.query as { sweepId?: string; ruleId?: string; limit?: string; status?: string };
+    let sweepId: number | undefined;
+    if (q.sweepId !== undefined) {
+      sweepId = Number(q.sweepId);
+      if (!Number.isInteger(sweepId)) return reply.code(400).send({ error: 'bad sweepId' });
+    } else {
+      const ruleId = q.ruleId ?? PUBLISHED_RULE_ID;
+      sweepId = listSweeps(ruleId)[0]?.sweepId;
+    }
+    const summary = sweepId !== undefined ? sweepById(sweepId) : null;
+    const status = q.status as RowStatus | 'disagreement' | undefined;
+    return {
+      latest: summary ? { ...summary, legsLabel: legsLabel(summary) } : null,
+      rows: summary ? sweepRows(summary.sweepId, { limit: Math.min(Number(q.limit ?? 500) || 500, 2000), status }) : [],
+    };
+  });
+
+  app.get('/api/counterexamples.csv', async (req, reply) => {
+    const q = req.query as { sweepId?: string; ruleId?: string };
+    const sweepId = q.sweepId ? Number(q.sweepId) : listSweeps(q.ruleId ?? PUBLISHED_RULE_ID)[0]?.sweepId;
+    if (sweepId === undefined || !sweepById(sweepId)) return reply.code(404).send({ error: 'no such sweep' });
+    reply.header('content-type', 'text/csv; charset=utf-8');
+    reply.header('content-disposition', `attachment; filename="counterexamples-sweep${sweepId}.csv"`);
+    return sweepCsv(sweepId);
+  });
+
+  // ---------- policy drift (Addition 2) ----------
+  app.get('/api/drift', async (req, reply) => {
+    const q = req.query as { from?: string; to?: string; onChain?: string };
+    const from = q.from ?? PUBLISHED_RULE_ID;
+    const to = q.to ?? '';
+    if (!to) return reply.code(400).send({ error: 'to is required' });
+    const onChain = q.onChain === '1';
+    if (onChain && rateLimited(`drift:chain:${req.ip}`, CHAIN_SWEEP_PER_MIN)) {
+      return reply.code(429).send({ error: 'on-chain drift proof is limited to a few per minute' });
+    }
+    try {
+      return await computeDrift(from, to, { onChain });
+    } catch (e) {
+      return reply.code(400).send({ error: (e as Error).message });
+    }
+  });
+
+  app.get('/api/drift.csv', async (req, reply) => {
+    const q = req.query as { from?: string; to?: string };
+    if (!q.to) return reply.code(400).send({ error: 'to is required' });
+    try {
+      const d = await computeDrift(q.from ?? PUBLISHED_RULE_ID, q.to);
+      reply.header('content-type', 'text/csv; charset=utf-8');
+      reply.header('content-disposition', `attachment; filename="drift-${d.from.ruleId}-to-${d.to.ruleId}.csv"`);
+      return driftCsv(d);
+    } catch (e) {
+      return reply.code(400).send({ error: (e as Error).message });
+    }
+  });
+
+  /** Record a drift finding in the evidence ledger. */
+  app.post('/api/drift/pin', async (req, reply) => {
+    if (rateLimited(`drift:pin:${req.ip}`, VERIFY_PER_MIN)) return reply.code(429).send({ error: 'rate limit' });
+    const body = (req.body ?? {}) as { from?: unknown; to?: unknown };
+    if (typeof body.from !== 'string' || typeof body.to !== 'string') {
+      return reply.code(400).send({ error: 'from and to are required' });
+    }
+    try {
+      const d = await computeDrift(body.from, body.to);
+      const entry = append('drift.finding', {
+        from: d.from,
+        to: d.to,
+        total: d.total,
+        gained: d.gained,
+        lost: d.lost,
+        unchanged: d.unchanged,
+        moved: d.moved.map((m) => ({ pmt: m.pmt, disabledMember: m.disabledMember, govtEmployee: m.govtEmployee, govtEmployeeSpouse: m.govtEmployeeSpouse, largeLandholder: m.largeLandholder, vecHex: m.vecHex, fromOut: m.fromOut, toOut: m.toOut })),
+      });
+      return { entry, verification: verifyChain() };
+    } catch (e) {
+      return reply.code(400).send({ error: (e as Error).message });
+    }
+  });
+
+  // ---------- circuit census (cache over the rate-limited RPC) ----------
+  app.get('/api/circuits/:processor', async (req, reply) => {
+    const { processor } = req.params as { processor: string };
+    if (!isAddr(processor)) return reply.code(400).send({ error: 'bad processor address' });
+    const rows = db
+      .prepare<[string], Record<string, unknown>>('SELECT * FROM circuits WHERE processor = ? ORDER BY circuitId')
+      .all(processor.toLowerCase());
+    return { processor, circuits: rows };
+  });
+
+  /** Scan (or refresh) a processor's circuits — batched, capped (audit H5). */
+  app.post('/api/circuits/:processor/scan', async (req, reply) => {
+    const { processor } = req.params as { processor: string };
+    const q = req.query as { limit?: string };
+    if (!isAddr(processor)) return reply.code(400).send({ error: 'bad processor address' });
+    if (rateLimited(`scan:${req.ip}`, 6)) return reply.code(429).send({ error: 'rate limit — scans are capped' });
+    const cap = Math.min(Number(q.limit ?? 200) || 200, 500); // never unbounded
+    try {
+      const result = await scanProcessor(processor as `0x${string}`, cap);
+      append('census.scan', { processor, scanned: result.scanned, errors: result.errors, total: result.total, cap, blockHash: result.blockHash });
+      return { processor, ...result, cap };
+    } catch (e) {
+      return reply.code(502).send({ error: (e as Error).message.slice(0, 200) });
+    }
+  });
+
+  // ---------- static web ----------
+  if (existsSync(webDist)) {
+    await app.register(fastifyStatic, { root: webDist, prefix: '/' });
+    app.setNotFoundHandler((req, reply) => {
+      if (req.url.startsWith('/api')) return reply.code(404).send({ error: 'not found' });
+      return reply.sendFile('index.html');
+    });
+  }
+
+  return app;
+}

@@ -8,3 +8,8 @@ data/health-snapshot.json
 .env
 *.log
 .DS_Store
+
+# local-only tooling and fork state
+.tools/
+chain-artifacts/
+data-rehearsal/

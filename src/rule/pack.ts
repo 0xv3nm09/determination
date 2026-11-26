@@ -62,5 +62,3 @@ export function unpackBisp(hex: `0x${string}`): BispVector {
   };
 }
 
-/** The full valid input space: 101 PMT scores × 2⁴ flags = 1,616 vectors. */
-export const BISP_VALID_VECTORS = 101 * 2 ** 4;

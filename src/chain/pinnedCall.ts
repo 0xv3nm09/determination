@@ -1,6 +1,7 @@
 import {
   type Abi,
   type ContractFunctionName,
+  type PublicClient,
   decodeFunctionResult,
   encodeFunctionData,
 } from 'viem';
@@ -25,6 +26,9 @@ import { client } from './client.js';
  * the same helper is used against several ABIs whose exact tuples differ; the
  * ABI drives encoding and decoding, so a mistyped arg still fails loudly at
  * encode time.
+ *
+ * `client` is injectable so a local fork (rehearsal) and the mainnet share
+ * exactly this code path.
  */
 export async function pinnedRead<TAbi extends Abi, FName extends ContractFunctionName<TAbi>>(opts: {
   address: `0x${string}`;
@@ -32,7 +36,9 @@ export async function pinnedRead<TAbi extends Abi, FName extends ContractFunctio
   functionName: FName;
   args?: readonly unknown[] | undefined;
   blockHash: `0x${string}`;
+  client?: PublicClient;
 }): Promise<unknown> {
+  const client_ = opts.client ?? client;
   // Widen to `Abi` for the encode/decode helpers: callers pass narrow
   // `as const` ABIs, which viem's generics can't reconcile in a generic
   // context. A wrong name or args still fails loudly at encode time.
@@ -47,7 +53,7 @@ export async function pinnedRead<TAbi extends Abi, FName extends ContractFunctio
 
   let result: `0x${string}`;
   try {
-    const res = await client.call({
+    const res = await client_.call({
       ...callObject,
       blockHash: opts.blockHash,
       requireCanonical: true,
@@ -55,10 +61,10 @@ export async function pinnedRead<TAbi extends Abi, FName extends ContractFunctio
     result = res.data ?? '0x';
   } catch {
     // Fallback: resolve the hash to a number, call by number, re-check hash.
-    const block = await client.getBlock({ blockHash: opts.blockHash });
-    const res = await client.call({ ...callObject, blockNumber: block.number });
+    const block = await client_.getBlock({ blockHash: opts.blockHash });
+    const res = await client_.call({ ...callObject, blockNumber: block.number });
     result = res.data ?? '0x';
-    const recheck = await client.getBlock({ blockNumber: block.number });
+    const recheck = await client_.getBlock({ blockNumber: block.number });
     if (recheck.hash !== opts.blockHash) {
       throw new Error('reorg: block hash changed under a numbered read');
     }

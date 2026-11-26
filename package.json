@@ -13,7 +13,14 @@
     "build:web": "npm --prefix web run build",
     "seed": "tsx src/server/seed.ts",
     "gates": "tsx src/verify/day1.ts && tsx src/verify/day2.ts && tsx src/verify/description-isolation.ts && tsx src/verify/bisp.ts && tsx src/verify/differential.ts",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "build:contract": "tsx src/server/compile-anchor.ts",
+    "tapeout:plan": "tsx src/tapeout/cli.ts plan",
+    "tapeout:rehearse": "tsx src/tapeout/cli.ts rehearse",
+    "tapeout:execute": "tsx src/tapeout/cli.ts execute",
+    "anchor:rehearse": "tsx src/anchor/cli.ts rehearse",
+    "anchor:deploy": "tsx src/anchor/cli.ts deploy",
+    "anchor": "tsx src/anchor/cli.ts anchor"
   },
   "keywords": [],
   "author": "",
@@ -28,7 +35,9 @@
   "devDependencies": {
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^26.6.6",
+    "solc": "^0.8.39",
     "tsx": "^4.23.15",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
   }
 }

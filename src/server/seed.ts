@@ -1,104 +1,89 @@
 /**
- * Seed script (audit H2) — a fresh clone never opens empty.
+ * Seed script — a fresh clone never opens empty (audit H2).
  *
  *   npm run seed
  *
- * Builds: the counterexample log (full sweep), ~12 determinations spanning
- * every decision state, the OrderGuard census (online, best-effort), and
- * leaves the gates artifact untouched (run the gates separately: npm run gates).
+ * Builds, through the same code the API uses:
+ *   - the exhaustive two-leg sweep for every rule version
+ *   - boundary determinations for the published rule, spanning every
+ *     decision state (online: each one is pinned to a block)
+ *   - the OrderGuard census (online, best-effort)
  *
- * Offline tolerance: if the RPC is unreachable, determinations are seeded
- * from the engine alone with a deterministic pseudo-block, each payload
- * marked seeded-offline:true — honest about not being chain-pinned.
+ * This WIPES the local tables first — it is for a cold start, not for a
+ * server that is already collecting evidence.
+ *
+ * Offline tolerance: if the RPC is unreachable, the boundary vectors are
+ * stored with NO verdict (decision 'SEEDED_OFFLINE') rather than a fake
+ * one; opening their receipt recomputes them live.
  */
 import { ORDERGUARD } from '../chain/client.js';
+import { PUBLISHED_RULE_ID, RULE_VERSIONS, publishedRule } from '../registry/rules.js';
 import { append } from './ledger.js';
 import { db } from './db.js';
 import { runSweep } from './sweep.js';
-import { determine, REGISTRY, type DeterminationResult } from './verify.js';
+import { determine, type DeterminationResult } from './verify.js';
 import { scanProcessor } from './census.js';
+import type { BispVector } from '../rule/pack.js';
 
-const SEED_VECTORS = [
+/** Every decision state, and both sides of both cut-offs. */
+const BOUNDARY_VECTORS: BispVector[] = [
   { pmt: 0, disabledMember: false, govtEmployee: false, govtEmployeeSpouse: false, largeLandholder: false },
   { pmt: 24, disabledMember: false, govtEmployee: false, govtEmployeeSpouse: false, largeLandholder: false },
-  { pmt: 31, disabledMember: false, govtEmployee: false, govtEmployeeSpouse: false, largeLandholder: false },
   { pmt: 32, disabledMember: false, govtEmployee: false, govtEmployeeSpouse: false, largeLandholder: false },
   { pmt: 33, disabledMember: false, govtEmployee: false, govtEmployeeSpouse: false, largeLandholder: false },
   { pmt: 35, disabledMember: true, govtEmployee: false, govtEmployeeSpouse: false, largeLandholder: false },
   { pmt: 37, disabledMember: true, govtEmployee: false, govtEmployeeSpouse: false, largeLandholder: false },
   { pmt: 38, disabledMember: true, govtEmployee: false, govtEmployeeSpouse: false, largeLandholder: false },
-  { pmt: 40, disabledMember: false, govtEmployee: false, govtEmployeeSpouse: false, largeLandholder: false },
+  { pmt: 55, disabledMember: false, govtEmployee: false, govtEmployeeSpouse: false, largeLandholder: false },
   { pmt: 10, disabledMember: false, govtEmployee: true, govtEmployeeSpouse: false, largeLandholder: false },
   { pmt: 15, disabledMember: true, govtEmployee: false, govtEmployeeSpouse: true, largeLandholder: false },
-  { pmt: 55, disabledMember: false, govtEmployee: false, govtEmployeeSpouse: false, largeLandholder: true },
+  { pmt: 20, disabledMember: true, govtEmployee: false, govtEmployeeSpouse: false, largeLandholder: true },
+  { pmt: 100, disabledMember: true, govtEmployee: false, govtEmployeeSpouse: false, largeLandholder: false },
 ];
 
 const wipe = () => {
-  db.exec('DELETE FROM ledger; DELETE FROM determinations; DELETE FROM counterexamples; DELETE FROM kv;');
+  db.exec('DELETE FROM ledger; DELETE FROM determinations; DELETE FROM counterexamples; DELETE FROM sweeps; DELETE FROM kv;');
 };
 
 async function main() {
   console.log('seed: wiping tables…');
   wipe();
 
-  console.log('seed: running the exhaustive counterexample sweep…');
-  const sweep = runSweep();
-  console.log(`  sweep #${sweep.sweepId}: ${sweep.agree}/${sweep.total} agree, ${sweep.disagree} disagreements`);
+  for (const version of RULE_VERSIONS) {
+    const sweep = await runSweep(version.ruleId);
+    console.log(`  sweep #${sweep.sweepId} ${version.ruleId} (${version.label.toLowerCase()}): ${sweep.netlistAgrees}/${sweep.total} agree, ${sweep.total - sweep.netlistAgrees} counterexamples`);
+  }
 
-  console.log('seed: determinations…');
-  let ok = 0;
+  console.log('seed: boundary determinations for the published rule…');
+  let online = 0;
   let offline = 0;
-  for (const v of SEED_VECTORS) {
+  for (const v of BOUNDARY_VECTORS) {
     try {
       const r: DeterminationResult = await determine(v);
-      ok++;
-      console.log(`  ✓ pmt=${v.pmt} ${r.decision} → ${r.receipt}`);
+      online++;
+      console.log(`  ✓ pmt=${String(v.pmt).padStart(3)} → ${r.decision.padEnd(13)} ${r.receipt} (liveness ${r.liveness?.outcome ?? '—'})`);
     } catch {
-      // offline fallback: engine-only, honestly marked
-      const packedBytes = new Uint8Array(2);
-      const bools = [
-        ...Array.from({ length: 7 }, (_, i) => ((v.pmt >> i) & 1) === 1),
-        v.disabledMember,
-        v.govtEmployee,
-        v.govtEmployeeSpouse,
-        v.largeLandholder,
-      ];
-      bools.forEach((bit, i) => {
-        if (bit) packedBytes[i >> 3]! |= 1 << (i & 7);
-      });
-      const entry = append('determination', {
+      // Offline: store the vector with NO verdict. Never invent one.
+      const entry = append('determination.offline-seed', {
         vector: v,
         decision: null,
-        seededOffline: true,
-        note: 'seeded offline — RPC unreachable; run any determination to chain-pin fresh receipts',
-        netlistSha256: REGISTRY.netlistSha256,
-        ruleId: REGISTRY.ruleId,
+        note: 'seeded while the RPC was unreachable — no verdict recorded; open the receipt to determine it live',
+        ruleId: PUBLISHED_RULE_ID,
       });
       db.prepare(
         `INSERT INTO determinations
          (seq, ts, pmt, disabledMember, govtEmployee, govtEmployeeSpouse, largeLandholder,
           decision, localOut, corroboratedBy, corroboratingCircuit, blockHash, blockNumber,
-          netlistSha256, ledgerHash)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          netlistSha256, ledgerHash, ruleId, withholdReason)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).run(
-        entry.seq,
-        entry.ts,
-        v.pmt,
-        v.disabledMember ? 1 : 0,
-        v.govtEmployee ? 1 : 0,
-        v.govtEmployeeSpouse ? 1 : 0,
-        v.largeLandholder ? 1 : 0,
-        'SEEDED_OFFLINE',
-        -1,
-        null,
-        null,
-        '0x' + '00'.repeat(32),
-        0,
-        REGISTRY.netlistSha256,
-        entry.hash,
+        entry.seq, entry.ts, v.pmt,
+        v.disabledMember ? 1 : 0, v.govtEmployee ? 1 : 0, v.govtEmployeeSpouse ? 1 : 0, v.largeLandholder ? 1 : 0,
+        'SEEDED_OFFLINE', -1, null, null, '0x' + '00'.repeat(32), 0,
+        publishedRule().netlistSha256, entry.hash, PUBLISHED_RULE_ID, null,
       );
       offline++;
-      console.log(`  ~ pmt=${v.pmt} seeded offline (RPC unreachable)`);
+      console.log(`  ~ pmt=${String(v.pmt).padStart(3)} seeded offline (RPC unreachable — no verdict recorded)`);
     }
   }
 
@@ -111,8 +96,11 @@ async function main() {
     console.log(`  ~ census skipped — ${(e as Error).message.slice(0, 80)} (re-scan from the Census page when online)`);
   }
 
-  console.log(`\nseed complete: ${ok} chained determinations, ${offline} offline seeds, sweep #${sweep.sweepId}, ${sweep.disagree} counterexamples`);
+  console.log(`\nseed complete: ${online} chained determinations, ${offline} offline seeds (no verdict), ${RULE_VERSIONS.length} sweeps`);
   process.exit(0);
 }
 
-main();
+main().catch((e) => {
+  console.error('seed failed:', e.message);
+  process.exit(1);
+});

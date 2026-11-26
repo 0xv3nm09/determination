@@ -61,6 +61,30 @@ export function entries(limit = 200): LedgerEntry[] {
   }));
 }
 
+const GENESIS = '0'.repeat(64);
+
+/**
+ * The recomputed head hash at `seq`, or null if the chain is broken at or
+ * before it (or the entries are not contiguous up to it). Used to check an
+ * on-chain anchor against the local ledger.
+ */
+export function chainHeadAt(seq: number): string | null {
+  if (!Number.isInteger(seq) || seq < 1) return null;
+  const rows = db
+    .prepare<[number], { seq: number; ts: number; kind: string; payload: string; prevHash: string; hash: string }>(
+      'SELECT seq, ts, kind, payload, prevHash, hash FROM ledger WHERE seq <= ? ORDER BY seq',
+    )
+    .all(seq);
+  if (rows.length !== seq) return null;
+  let prev = GENESIS;
+  for (const r of rows) {
+    const expect = sha(`${prev}|${r.seq}|${r.ts}|${r.kind}|${r.payload}`);
+    if (r.prevHash !== prev || r.hash !== expect) return null;
+    prev = r.hash;
+  }
+  return rows.length ? prev : null;
+}
+
 /** Recompute the whole chain; returns null if intact, else the broken seq. */
 export function verifyChain(): { intact: boolean; brokenAt?: number; length: number } {
   const rows = db

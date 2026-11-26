@@ -1,0 +1,191 @@
+/**
+ * Anchor CLI — deploy the LedgerAnchor contract and anchor the ledger.
+ *
+ *   npm run anchor:rehearse   Deploy + anchor + try to break it, on a local
+ *                             anvil fork. No key, nothing spent.
+ *   npm run anchor:deploy     Deploy to X Layer mainnet. Needs
+ *                             ANCHOR_PRIVATE_KEY and
+ *                             ANCHOR_SPEND_CONFIRM=SPEND-OKB-ON-XLAYER-MAINNET.
+ *   npm run anchor            Anchor the current ledger head on mainnet.
+ *                             Same key and confirmation.
+ *
+ * Options: --fork [url]
+ */
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { Account, Hex, PublicClient, Transport, WalletClient } from 'viem';
+import { privateKeyToAccount } from 'viem/accounts';
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const evidenceDir = path.join(repoRoot, 'evidence');
+const DEFAULT_FORK = 'http://127.0.0.1:8546';
+/** anvil's funded test accounts — public, worthless, local only */
+const ANVIL_TEST_KEY = '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80';
+const ANVIL_TEST_KEY_1 = '0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d';
+
+const [command, ...argv] = process.argv.slice(2);
+const forkUrl = (): string => {
+  const i = argv.indexOf('--fork');
+  return i >= 0 && argv[i + 1] && !argv[i + 1]!.startsWith('--') ? argv[i + 1]! : DEFAULT_FORK;
+};
+
+function writeEvidence(name: string, data: unknown): void {
+  mkdirSync(evidenceDir, { recursive: true });
+  writeFileSync(path.join(evidenceDir, name), JSON.stringify(data, null, 2) + '\n');
+}
+
+function usage(): never {
+  console.log(`usage:
+  npm run anchor:rehearse   [--fork [url]]
+  npm run anchor:deploy     (spends OKB)
+  npm run anchor            (spends OKB)`);
+  process.exit(1);
+}
+
+async function deployOn(
+  client: { publicClient: PublicClient; walletClient: WalletClient<Transport, typeof import('../chain/client.js').xLayer, Account> },
+  from: Hex,
+  log: (m: string) => void,
+): Promise<{ contract: Hex; deployTx: Hex; blockHash: Hex; blockNumber: string }> {
+  const anchor = await import('../server/anchor.js');
+  const { xLayer } = await import('../chain/client.js');
+  const artifact = JSON.parse(readFileSync(path.join(repoRoot, 'src/server/build/LedgerAnchor.json'), 'utf8')) as { bytecode: Hex };
+  anchor.assertAbiMatchesArtifact();
+  log(`deploying LedgerAnchor from ${from}…`);
+  const deployTx = await client.walletClient.deployContract({ chain: xLayer, abi: anchor.ledgerAnchorAbi, bytecode: artifact.bytecode });
+  const receipt = await client.publicClient.waitForTransactionReceipt({ hash: deployTx, confirmations: 1 });
+  if (receipt.status !== 'success' || !receipt.contractAddress) throw new Error(`deploy failed in ${deployTx}`);
+  log(`deployed at ${receipt.contractAddress} (block ${receipt.blockNumber})`);
+  return { contract: receipt.contractAddress, deployTx, blockHash: receipt.blockHash, blockNumber: receipt.blockNumber.toString() };
+}
+
+async function rehearse(): Promise<void> {
+  const fork = forkUrl();
+  // Anchor the REHEARSAL ledger (data-rehearsal), never the real one.
+  process.env.X_LAYER_RPC = fork;
+  process.env.DATA_DIR = path.join(repoRoot, 'data-rehearsal');
+  process.env.ANCHOR_DEPLOYMENT_FILE = path.join(evidenceDir, 'anchor-rehearsal.json');
+  process.env.ALLOW_REHEARSAL_LIVE = '1';
+
+  const chain = await import('../chain/client.js');
+  const anchor = await import('../server/anchor.js');
+  const account = privateKeyToAccount(ANVIL_TEST_KEY as Hex);
+  const other = privateKeyToAccount(ANVIL_TEST_KEY_1 as Hex);
+  const me = chain.createClients(fork, account);
+  const them = chain.createClients(fork, other);
+  const log = (m: string) => console.log(`  ${m}`);
+
+  console.log(`\nANCHOR REHEARSAL on a local fork (${fork}) — nothing real is touched\n`);
+  const dep = await deployOn(me, account.address, log);
+
+  const ctx = { mode: 'rehearsal-fork' as const, rpcUrl: fork, publicClient: me.publicClient, signer: me.walletClient, contract: dep.contract, anchorer: account.address, log };
+  console.log(`── anchoring the rehearsal ledger`);
+  const outcome = await anchor.anchorNow(ctx);
+  if (!outcome) throw new Error('nothing was anchored — run `npm run tapeout:rehearse` first so the rehearsal ledger has entries');
+
+  const checks: { name: string; pass: boolean; detail: string }[] = [];
+  const check = (name: string, pass: boolean, detail = '') => {
+    checks.push({ name, pass, detail });
+    console.log(`  ${pass ? 'PASS' : 'FAIL'}  ${name}${detail ? ` — ${detail}` : ''}`);
+  };
+
+  console.log(`── trying to break it`);
+  // 1. The status the server reports must match what is on chain.
+  const status = await anchor.anchorStatus();
+  check('server status: anchored root equals the locally recomputed head', status.matches === true, `seq #${status.lastAnchoredSeq}, root ${status.anchoredRoot?.slice(0, 12)}…`);
+
+  // 2. The same sequence cannot be anchored again.
+  const again = await me.publicClient.simulateContract({
+    account: account.address,
+    address: dep.contract,
+    abi: anchor.ledgerAnchorAbi,
+    functionName: 'anchor',
+    args: [BigInt(outcome.seq), outcome.root],
+  }).then(() => 'accepted').catch((e: Error) => (e.message.includes('seq must increase') ? 'reverted: seq must increase' : `other error: ${e.message.slice(0, 60)}`));
+  check('re-anchoring the same seq is refused', again.startsWith('reverted'), again);
+
+  // 3. An older sequence cannot be anchored either — anchors are append-only.
+  if (outcome.seq > 1) {
+    const older = await me.publicClient.simulateContract({
+      account: account.address,
+      address: dep.contract,
+      abi: anchor.ledgerAnchorAbi,
+      functionName: 'anchor',
+      args: [BigInt(outcome.seq - 1), outcome.root],
+    }).then(() => 'accepted').catch((e: Error) => (e.message.includes('seq must increase') ? 'reverted' : `other error: ${e.message.slice(0, 60)}`));
+    check('anchoring an older seq is refused', older === 'reverted', older);
+  }
+
+  // 4. Another ledger cannot move ours: a second anchorer has its own sequence.
+  await them.walletClient.writeContract({
+    chain: chain.xLayer,
+    address: dep.contract,
+    abi: anchor.ledgerAnchorAbi,
+    functionName: 'anchor',
+    args: [1n, outcome.root],
+  });
+  const mySeq = (await me.publicClient.readContract({ address: dep.contract, abi: anchor.ledgerAnchorAbi, functionName: 'lastSeq', args: [account.address] })) as bigint;
+  check("another anchorer's seq 1 does not disturb our sequence", mySeq === BigInt(outcome.seq), `our lastSeq is still ${mySeq}`);
+
+  // 5. Negative control for the status check: a root that is not our head
+  //    must be reported as a mismatch, never as a match.
+  const junk = `0x${'ab'.repeat(32)}` as Hex;
+  await them.walletClient.writeContract({
+    chain: chain.xLayer,
+    address: dep.contract,
+    abi: anchor.ledgerAnchorAbi,
+    functionName: 'anchor',
+    args: [BigInt(outcome.seq), junk],
+  });
+  writeEvidence('anchor-rehearsal.json', { ...dep, mode: 'rehearsal-fork', chainId: 196, anchorer: other.address, deployedAt: Date.now() });
+  const tampered = await (await import('../server/anchor.js')).anchorStatus();
+  check('a wrong root on chain is reported as a MISMATCH', tampered.matches === false);
+
+  writeEvidence('anchor-rehearsal.json', { ...dep, mode: 'rehearsal-fork', chainId: 196, anchorer: account.address, deployedAt: Date.now() });
+  writeEvidence('anchor-rehearsal-run.json', {
+    mode: 'rehearsal-fork',
+    ranAt: Date.now(),
+    fork,
+    note: 'REHEARSAL ONLY — local anvil fork. Nothing here exists on X Layer mainnet.',
+    deployment: { contract: dep.contract, deployTx: dep.deployTx, anchorer: account.address },
+    anchor: { seq: outcome.seq, root: outcome.root, tx: outcome.tx, blockNumber: outcome.blockNumber },
+    checks,
+  });
+  const ok = checks.every((c) => c.pass);
+  console.log(`\nanchor rehearsal ${ok ? 'PASSED' : 'FAILED'} — evidence/anchor-rehearsal-run.json\n`);
+  process.exit(ok ? 0 : 1);
+}
+
+async function mainnet(deployOnly: boolean): Promise<void> {
+  const pk = process.env.ANCHOR_PRIVATE_KEY;
+  if (!pk) {
+    console.error('ANCHOR_PRIVATE_KEY is not set. Nothing was done.');
+    process.exit(1);
+  }
+  const chain = await import('../chain/client.js');
+  const anchor = await import('../server/anchor.js');
+  const rpcUrl = process.env.X_LAYER_RPC && !chain.isLocalRpc(process.env.X_LAYER_RPC) ? process.env.X_LAYER_RPC : 'https://rpc.xlayer.tech';
+  const account = privateKeyToAccount(pk as Hex);
+  const me = chain.createClients(rpcUrl, account);
+  const log = (m: string) => console.log(`  ${m}`);
+  const deploymentFile = path.join(evidenceDir, 'anchor-live.json');
+
+  let contract: Hex;
+  if (existsSync(deploymentFile)) {
+    const d = JSON.parse(readFileSync(deploymentFile, 'utf8')) as { contract: Hex; anchorer: Hex; mode: string };
+    if (d.mode !== 'mainnet') throw new Error('evidence/anchor-live.json is not a mainnet deployment');
+    contract = d.contract;
+    console.log(`anchor contract already deployed at ${contract}`);
+  } else {
+    contract = (await deployOn(me, account.address, log)).contract;
+    writeEvidence('anchor-live.json', { mode: 'mainnet', chainId: 196, contract, anchorer: account.address, deployedAt: Date.now() });
+  }
+  if (deployOnly) return;
+  await anchor.anchorNow({ mode: 'mainnet', rpcUrl, publicClient: me.publicClient, signer: me.walletClient, contract, anchorer: account.address, log });
+}
+
+if (command === 'rehearse') await rehearse();
+else if (command === 'deploy') await mainnet(true);
+else if (command === 'anchor') await mainnet(false);
+else usage();
