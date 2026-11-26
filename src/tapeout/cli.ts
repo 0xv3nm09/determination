@@ -26,8 +26,6 @@ import { privateKeyToAccount } from 'viem/accounts';
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const evidenceDir = path.join(repoRoot, 'evidence');
 const DEFAULT_FORK = 'http://127.0.0.1:8546';
-/** anvil's first funded test account — public, worthless, exists only on a local node */
-const ANVIL_TEST_KEY = '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80';
 
 const [command, ...argv] = process.argv.slice(2);
 const value = (name: string): string | undefined => {
@@ -120,11 +118,14 @@ async function rehearse(): Promise<void> {
   ]);
   const { RULE_VERSIONS } = registry;
   const ids = ruleIds ?? RULE_VERSIONS.map((r) => r.ruleId);
-  const account = privateKeyToAccount((process.env.REHEARSAL_PRIVATE_KEY ?? ANVIL_TEST_KEY) as Hex);
+  // Never anvil's default keys: those addresses carry code on real chains (see src/chain/fork.ts).
+  const account = process.env.REHEARSAL_PRIVATE_KEY
+    ? privateKeyToAccount(process.env.REHEARSAL_PRIVATE_KEY as Hex)
+    : await (await import('../chain/fork.js')).newForkAccount(chain.createPublic(fork), 1n);
   const { publicClient, walletClient } = chain.createClients(fork, account);
 
   console.log(`\nREHEARSAL on a local fork of X Layer mainnet (${fork}) — nothing real is touched\n`);
-  console.log(`signer ${account.address} (anvil test account)\n`);
+  console.log(`signer ${account.address} (a key that has never been used, funded on this fork only)\n`);
   const outcomes = [];
   for (const ruleId of ids) {
     console.log(`── ${ruleId} ${'─'.repeat(Math.max(0, 58 - ruleId.length))}`);

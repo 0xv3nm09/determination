@@ -313,14 +313,16 @@ export function sweepRows(sweepId: number, opts: { limit?: number; status?: RowS
   const limit = opts.limit ?? 500;
   type Row = CounterexampleRow & { publishedOut: number };
   const order = 'ORDER BY sweepId, pmt, disabledMember, govtEmployee, govtEmployeeSpouse, largeLandholder';
-  const only = opts.status && opts.status !== 'disagreement' ? opts.status : null;
-  const rows = only
-    ? db
-        .prepare<[number, string], Row>(
-          `SELECT * FROM counterexamples WHERE sweepId = ? AND status = ? ${order}`,
-        )
-        .all(sweepId, only)
-    : db.prepare<[number], Row>(`SELECT * FROM counterexamples WHERE sweepId = ? ${order}`).all(sweepId);
+  const rows =
+    opts.status === 'disagreement'
+      ? db
+          .prepare<[number], Row>(`SELECT * FROM counterexamples WHERE sweepId = ? AND status != 'agree' ${order}`)
+          .all(sweepId)
+      : opts.status
+        ? db
+            .prepare<[number, string], Row>(`SELECT * FROM counterexamples WHERE sweepId = ? AND status = ? ${order}`)
+            .all(sweepId, opts.status)
+        : db.prepare<[number], Row>(`SELECT * FROM counterexamples WHERE sweepId = ? ${order}`).all(sweepId);
   const sorted = [...rows].sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || a.pmt - b.pmt || a.id - b.id);
   return sorted.slice(0, limit).map(({ publishedOut, ...rest }) => ({ ...rest, descriptionOut: publishedOut }));
 }

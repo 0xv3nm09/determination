@@ -1,0 +1,49 @@
+{
+  "mode": "rehearsal-fork",
+  "ranAt": 1795690560259,
+  "fork": "http://127.0.0.1:8546",
+  "note": "REHEARSAL ONLY — local anvil fork. Nothing here exists on X Layer mainnet.",
+  "deployment": {
+    "contract": "0x7761c29e3cb245641d2efff2108eaed4a55a306c",
+    "deployTx": "0xb2857f8a5b9690a7db606976399d4333bd403eecf469c50bd14ebe943a7ddf21",
+    "anchorer": "0xBE5dc3183BB81869b8c738D9C25D8C5B63479b1c"
+  },
+  "anchor": {
+    "seq": 7,
+    "root": "0x22d53522031dafd7ca6c3a1c6bfd63abc6e18dad2228325b29b889b291b584a6",
+    "tx": "0x16ca52e55cd448282202b40f61f3ebbc0a60075bb621aa7779d5a41a389725f9",
+    "blockNumber": "76917579"
+  },
+  "checks": [
+    {
+      "name": "server status: anchored root equals the locally recomputed head",
+      "pass": true,
+      "detail": "seq #7, root 0x22d5352203…"
+    },
+    {
+      "name": "re-anchoring the same seq is refused",
+      "pass": true,
+      "detail": "reverted: seq must increase"
+    },
+    {
+      "name": "anchoring an older seq is refused",
+      "pass": true,
+      "detail": "reverted"
+    },
+    {
+      "name": "another anchorer's seq 1 does not disturb our sequence",
+      "pass": true,
+      "detail": "our lastSeq is still 7"
+    },
+    {
+      "name": "the bogus anchor was accepted on chain (control)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a wrong root on chain is reported as a MISMATCH",
+      "pass": true,
+      "detail": "seq #7, root 0xababababab…"
+    }
+  ]
+}

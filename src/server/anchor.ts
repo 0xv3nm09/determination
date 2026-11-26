@@ -148,14 +148,29 @@ export interface AnchorStatus {
   error: string | null;
 }
 
-let statusCache: { at: number; value: Promise<AnchorStatus> } | null = null;
+let statusCache: { at: number; file: string; value: Promise<AnchorStatus> } | null = null;
 const STATUS_TTL = 15_000;
 
-/** Read the latest anchor on chain and check it against the local chain. */
+/** Forget the cached status — after a deployment lands or an anchor is written. */
+export function resetAnchorStatus(): void {
+  statusCache = null;
+}
+
+/**
+ * Read the latest anchor on chain and check it against the local chain.
+ * Cached briefly; a changed deployment file invalidates the cache at once.
+ */
 export function anchorStatus(): Promise<AnchorStatus> {
-  if (statusCache && Date.now() - statusCache.at < STATUS_TTL) return statusCache.value;
-  const value = computeAnchorStatus();
-  statusCache = { at: Date.now(), value };
+  const file = `${DEPLOYMENT_FILE}|${existsSync(DEPLOYMENT_FILE) ? statSync(DEPLOYMENT_FILE).mtimeMs : '-'}`;
+  if (statusCache && statusCache.file === file && Date.now() - statusCache.at < STATUS_TTL) return statusCache.value;
+  const value = computeAnchorStatus().catch(
+    (e: Error): AnchorStatus => ({
+      configured: false, contract: null, anchorer: null, ledgerLength: 0, chainIntact: false,
+      lastAnchoredSeq: null, anchoredRoot: null, localHeadAtSeq: null, matches: null, pending: 0,
+      error: e.message.slice(0, 200),
+    }),
+  );
+  statusCache = { at: Date.now(), file, value };
   return value;
 }
 
@@ -202,7 +217,8 @@ async function computeAnchorStatus(): Promise<AnchorStatus> {
       lastAnchoredSeq: seq,
       anchoredRoot: root,
       localHeadAtSeq,
-      matches: localHeadAtSeq !== null && localHeadAtSeq === root.toLowerCase(),
+      // the ledger stores its hashes without the 0x prefix; the contract returns bytes32 with it
+      matches: localHeadAtSeq !== null && root.toLowerCase() === `0x${localHeadAtSeq}`,
       pending: Math.max(0, chain.length - seq),
     };
   } catch (e) {
@@ -233,8 +249,9 @@ export interface AnchorOutcome {
 
 /** A sha256 hex digest (the ledger's hash) as the 32 bytes the contract stores. */
 export function rootBytes(hash: string): Hex {
-  if (!/^[0-9a-f]{64}$/i.test(hash)) throw new Error('ledger hash is not a 32-byte hex digest');
-  return `0x${hash.toLowerCase()}` as Hex;
+  const digest = hash.toLowerCase().replace(/^0x/, '');
+  if (!/^[0-9a-f]{64}$/.test(digest)) throw new Error('ledger hash is not a 32-byte hex digest');
+  return `0x${digest}` as Hex;
 }
 
 /**

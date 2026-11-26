@@ -20,9 +20,6 @@ import { privateKeyToAccount } from 'viem/accounts';
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const evidenceDir = path.join(repoRoot, 'evidence');
 const DEFAULT_FORK = 'http://127.0.0.1:8546';
-/** anvil's funded test accounts — public, worthless, local only */
-const ANVIL_TEST_KEY = '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80';
-const ANVIL_TEST_KEY_1 = '0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d';
 
 const [command, ...argv] = process.argv.slice(2);
 const forkUrl = (): string => {
@@ -47,9 +44,13 @@ async function deployOn(
   client: { publicClient: PublicClient; walletClient: WalletClient<Transport, typeof import('../chain/client.js').xLayer, Account> },
   from: Hex,
   log: (m: string) => void,
+  spend: { mode: 'mainnet' | 'rehearsal-fork'; rpcUrl: string },
 ): Promise<{ contract: Hex; deployTx: Hex; blockHash: Hex; blockNumber: string }> {
   const anchor = await import('../server/anchor.js');
   const { xLayer } = await import('../chain/client.js');
+  // Nothing reaches the chain from this function before the guard has passed.
+  const { assertSpendAllowed } = await import('../chain/guards.js');
+  await assertSpendAllowed({ ...spend, publicClient: client.publicClient, what: 'an anchor deployment', confirmEnv: 'ANCHOR_SPEND_CONFIRM' });
   const artifact = JSON.parse(readFileSync(path.join(repoRoot, 'src/server/build/LedgerAnchor.json'), 'utf8')) as { bytecode: Hex };
   anchor.assertAbiMatchesArtifact();
   log(`deploying LedgerAnchor from ${from}…`);
@@ -70,14 +71,18 @@ async function rehearse(): Promise<void> {
 
   const chain = await import('../chain/client.js');
   const anchor = await import('../server/anchor.js');
-  const account = privateKeyToAccount(ANVIL_TEST_KEY as Hex);
-  const other = privateKeyToAccount(ANVIL_TEST_KEY_1 as Hex);
+  // Never anvil's default keys: those addresses carry code on real chains (see src/chain/fork.ts).
+  const { newForkAccount } = await import('../chain/fork.js');
+  const account = await newForkAccount(chain.createPublic(fork), 1n);
+  const other = await newForkAccount(chain.createPublic(fork), 1n);
   const me = chain.createClients(fork, account);
   const them = chain.createClients(fork, other);
   const log = (m: string) => console.log(`  ${m}`);
 
   console.log(`\nANCHOR REHEARSAL on a local fork (${fork}) — nothing real is touched\n`);
-  const dep = await deployOn(me, account.address, log);
+  const dep = await deployOn(me, account.address, log, { mode: 'rehearsal-fork', rpcUrl: fork });
+  const deployment = { contract: dep.contract, deployTx: dep.deployTx, blockHash: dep.blockHash, blockNumber: dep.blockNumber, mode: 'rehearsal-fork', chainId: 196, anchorer: account.address, deployedAt: Date.now() };
+  writeEvidence('anchor-rehearsal.json', deployment);
 
   const ctx = { mode: 'rehearsal-fork' as const, rpcUrl: fork, publicClient: me.publicClient, signer: me.walletClient, contract: dep.contract, anchorer: account.address, log };
   console.log(`── anchoring the rehearsal ledger`);
@@ -131,18 +136,22 @@ async function rehearse(): Promise<void> {
   // 5. Negative control for the status check: a root that is not our head
   //    must be reported as a mismatch, never as a match.
   const junk = `0x${'ab'.repeat(32)}` as Hex;
-  await them.walletClient.writeContract({
-    chain: chain.xLayer,
-    address: dep.contract,
-    abi: anchor.ledgerAnchorAbi,
-    functionName: 'anchor',
-    args: [BigInt(outcome.seq), junk],
+  const receipt = await them.publicClient.waitForTransactionReceipt({
+    hash: await them.walletClient.writeContract({
+      chain: chain.xLayer,
+      address: dep.contract,
+      abi: anchor.ledgerAnchorAbi,
+      functionName: 'anchor',
+      args: [BigInt(outcome.seq), junk],
+    }),
+    confirmations: 1,
   });
-  writeEvidence('anchor-rehearsal.json', { ...dep, mode: 'rehearsal-fork', chainId: 196, anchorer: other.address, deployedAt: Date.now() });
-  const tampered = await (await import('../server/anchor.js')).anchorStatus();
-  check('a wrong root on chain is reported as a MISMATCH', tampered.matches === false);
+  check('the bogus anchor was accepted on chain (control)', receipt.status === 'success');
+  writeEvidence('anchor-rehearsal.json', { ...deployment, anchorer: other.address });
+  const tampered = await anchor.anchorStatus();
+  check('a wrong root on chain is reported as a MISMATCH', tampered.matches === false, `seq #${tampered.lastAnchoredSeq}, root ${tampered.anchoredRoot?.slice(0, 12)}…`);
 
-  writeEvidence('anchor-rehearsal.json', { ...dep, mode: 'rehearsal-fork', chainId: 196, anchorer: account.address, deployedAt: Date.now() });
+  writeEvidence('anchor-rehearsal.json', deployment);
   writeEvidence('anchor-rehearsal-run.json', {
     mode: 'rehearsal-fork',
     ranAt: Date.now(),
@@ -178,7 +187,7 @@ async function mainnet(deployOnly: boolean): Promise<void> {
     contract = d.contract;
     console.log(`anchor contract already deployed at ${contract}`);
   } else {
-    contract = (await deployOn(me, account.address, log)).contract;
+    contract = (await deployOn(me, account.address, log, { mode: 'mainnet', rpcUrl })).contract;
     writeEvidence('anchor-live.json', { mode: 'mainnet', chainId: 196, contract, anchorer: account.address, deployedAt: Date.now() });
   }
   if (deployOnly) return;

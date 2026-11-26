@@ -1,0 +1,197 @@
+/**
+ * The HTTP surface, driven with fastify's inject(). The chain is mocked, so
+ * these tests are about the API's own behaviour: what it accepts, what it
+ * refuses, what it never does without being asked.
+ */
+import type { FastifyInstance } from 'fastify';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const h = vi.hoisted(() => {
+  process.env.RATE_LIMIT_PER_MIN = '5';
+  return { HEAD: ('0x' + 'ab'.repeat(32)) as `0x${string}` };
+});
+
+vi.mock('../src/chain/client.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/chain/client.js')>();
+  return { ...actual, client: { getBlock: vi.fn(async () => ({ number: 76_000_000n, hash: h.HEAD, timestamp: 1n })) } };
+});
+vi.mock('../src/chain/pinnedCall.js', () => ({ pinnedRead: vi.fn(async () => '0x01') }));
+
+import { pinnedRead } from '../src/chain/pinnedCall.js';
+import { buildApp } from '../src/server/app.js';
+import { verifyChain } from '../src/server/ledger.js';
+
+const PUBLISHED = 'BISP-KAFAALAT-V2';
+const C30 = 'BISP-KAFAALAT-V2-C30';
+const vector = { pmt: 24, disabledMember: false, govtEmployee: false, govtEmployeeSpouse: false, largeLandholder: false };
+const json = (r: { payload: string }) => JSON.parse(r.payload);
+
+let app: FastifyInstance;
+beforeAll(async () => {
+  app = await buildApp();
+});
+afterAll(async () => {
+  await app.close();
+});
+beforeEach(() => {
+  vi.mocked(pinnedRead).mockReset().mockImplementation(async () => '0x01');
+});
+
+describe('registry and evidence', () => {
+  it('serves the registry: one published version, the rest what-ifs', async () => {
+    const r = json(await app.inject({ method: 'GET', url: '/api/registry' }));
+    expect(r.published.ruleId).toBe(PUBLISHED);
+    expect(r.published.label).toBe('PUBLISHED');
+    expect(r.published.citation).toMatch(/cut-off 32/);
+    expect(r.versions).toHaveLength(5);
+    expect(r.versions.filter((v: { label: string }) => v.label === 'PUBLISHED')).toHaveLength(1);
+    expect(r.integrity.ok).toBe(true);
+    for (const v of r.versions) expect(v.circuit.status).toBe('compiled');
+  });
+
+  it('serves the gate artifact that every PASS claim is rendered from', async () => {
+    const r = await app.inject({ method: 'GET', url: '/api/gates' });
+    expect(r.statusCode).toBe(200);
+    expect(typeof json(r)).toBe('object');
+  });
+});
+
+describe('the exhaustive sweep over HTTP', () => {
+  it('runs the local legs on request', async () => {
+    const r = json(await app.inject({ method: 'POST', url: '/api/sweep', payload: {} }));
+    expect([r.ruleId, r.legs, r.total, r.netlistAgrees]).toEqual([PUBLISHED, 2, 1616, 1616]);
+    expect(r.legsLabel).toBe('2-of-3 · circuit not live');
+  });
+
+  it('refuses an unknown rule instead of sweeping the default silently', async () => {
+    const r = await app.inject({ method: 'POST', url: '/api/sweep', payload: { ruleId: 'NOPE' } });
+    expect(r.statusCode).toBe(400);
+  });
+
+  it('lists sweeps, rows and the full CSV for the published rule', async () => {
+    await app.inject({ method: 'POST', url: '/api/sweep', payload: { ruleId: C30 } });
+    const sweeps = json(await app.inject({ method: 'GET', url: '/api/sweeps' })).sweeps;
+    expect(sweeps.map((s: { ruleId: string }) => s.ruleId).sort()).toEqual([C30, PUBLISHED].sort());
+
+    const rows = json(await app.inject({ method: 'GET', url: '/api/counterexamples?limit=20' }));
+    expect(rows.latest.ruleId).toBe(PUBLISHED);
+    expect(rows.rows).toHaveLength(20);
+    expect(rows.rows[0]).toMatchObject({ circuitOut: 1, descriptionOut: 1, chainOut: null, status: 'agree' });
+
+    const csv = await app.inject({ method: 'GET', url: '/api/counterexamples.csv?ruleId=BISP-KAFAALAT-V2-C30' });
+    expect(csv.statusCode).toBe(200);
+    expect(csv.headers['content-type']).toContain('text/csv');
+    expect(csv.body.trimEnd().split('\n')).toHaveLength(1617);
+
+    expect((await app.inject({ method: 'GET', url: '/api/counterexamples?sweepId=abc' })).statusCode).toBe(400);
+    expect((await app.inject({ method: 'GET', url: '/api/counterexamples.csv?sweepId=9999' })).statusCode).toBe(404);
+  });
+});
+
+describe('policy drift over HTTP', () => {
+  it('computes the exact set of profiles that cross the line', async () => {
+    const r = json(await app.inject({ method: 'GET', url: `/api/drift?from=${PUBLISHED}&to=${C30}` }));
+    expect([r.gained, r.lost, r.unchanged]).toEqual([0, 2, 1614]);
+    expect(r.moved.map((m: { pmt: number }) => m.pmt)).toEqual([31, 32]);
+    expect(r.chain.attempted).toBe(false);
+  });
+
+  it('requires a target version and refuses unknown ones', async () => {
+    expect((await app.inject({ method: 'GET', url: '/api/drift' })).statusCode).toBe(400);
+    expect((await app.inject({ method: 'GET', url: '/api/drift?to=NOPE' })).statusCode).toBe(400);
+  });
+
+  it('exports the moved profiles', async () => {
+    const csv = await app.inject({ method: 'GET', url: `/api/drift.csv?from=${PUBLISHED}&to=${C30}` });
+    expect(csv.body.trimEnd().split('\n')).toHaveLength(3);
+  });
+
+  it('pins a finding to the evidence ledger only when asked', async () => {
+    const before = verifyChain().length;
+    await app.inject({ method: 'GET', url: `/api/drift?from=${PUBLISHED}&to=${C30}` }); // reading appends nothing
+    expect(verifyChain().length).toBe(before);
+
+    const bad = await app.inject({ method: 'POST', url: '/api/drift/pin', payload: { from: PUBLISHED } });
+    expect(bad.statusCode).toBe(400);
+
+    const r = json(await app.inject({ method: 'POST', url: '/api/drift/pin', payload: { from: PUBLISHED, to: C30 } }));
+    expect(r.entry.kind).toBe('drift.finding');
+    expect(r.entry.payload).toMatchObject({ gained: 0, lost: 2, from: { label: 'PUBLISHED' }, to: { label: 'HYPOTHETICAL' } });
+    expect(verifyChain().length).toBe(before + 1);
+  });
+});
+
+describe('determinations over HTTP', () => {
+  it('issues one, pinned, and makes it addressable', async () => {
+    const r = json(await app.inject({ method: 'POST', url: '/api/verify', payload: vector }));
+    expect(r.decision).toBe('ELIGIBLE');
+    expect(r.block.hash).toBe(h.HEAD);
+    expect(r.corroboration).toBeNull();
+
+    const again = json(await app.inject({ method: 'GET', url: `/api/determinations/${r.receipt}` }));
+    expect(again.recomputed.matches).toBe(true);
+
+    const list = json(await app.inject({ method: 'GET', url: '/api/determinations' }));
+    expect(list.items).toHaveLength(1);
+  });
+
+  it('refuses malformed input with a reason', async () => {
+    for (const payload of [{}, { ...vector, pmt: 101 }, { ...vector, pmt: '24' }, { ...vector, ruleId: 'NOPE' }]) {
+      const r = await app.inject({ method: 'POST', url: '/api/verify', payload });
+      expect(r.statusCode).toBe(400);
+      expect(json(r).error).toMatch(/pmt|boolean|unknown rule|vector/);
+    }
+    expect((await app.inject({ method: 'POST', url: '/api/determinations/DET-999-00000000' })).statusCode).toBe(404);
+  });
+
+  it('is rate limited — the evidence ledger cannot be flooded', async () => {
+    // five were allowed per minute in this file; earlier tests used some already
+    const codes: number[] = [];
+    for (let i = 0; i < 7; i++) codes.push((await app.inject({ method: 'POST', url: '/api/verify', payload: vector })).statusCode);
+    const first = codes.indexOf(429);
+    expect(first).toBeGreaterThan(-1);
+    expect(codes.slice(first).every((c) => c === 429)).toBe(true); // once limited, it stays limited
+    // and the limit is counted even for requests that are then rejected as invalid
+    expect((await app.inject({ method: 'POST', url: '/api/verify', payload: {} })).statusCode).toBe(429);
+  });
+});
+
+describe('the ledger over HTTP', () => {
+  it('reports integrity, single entries and the full export', async () => {
+    const all = json(await app.inject({ method: 'GET', url: '/api/ledger' }));
+    expect(all.verification.intact).toBe(true);
+    expect(all.items.length).toBeGreaterThan(0);
+
+    const one = json(await app.inject({ method: 'GET', url: '/api/ledger/1' }));
+    expect(one.entry.seq).toBe(1);
+    expect(one.prev).toBeNull();
+    expect(one.chain.intact).toBe(true);
+
+    const exported = json(await app.inject({ method: 'GET', url: '/api/ledger/export' }));
+    const seqs = exported.items.map((e: { seq: number }) => e.seq);
+    expect(seqs).toEqual([...seqs].sort((a, b) => a - b)); // oldest first
+    expect(seqs[0]).toBe(1);
+
+    expect((await app.inject({ method: 'GET', url: '/api/ledger/9999' })).statusCode).toBe(404);
+    expect((await app.inject({ method: 'GET', url: '/api/ledger/abc' })).statusCode).toBe(400);
+  });
+
+  it('links every entry to the one before it, newest first in the list', async () => {
+    const items = json(await app.inject({ method: 'GET', url: '/api/ledger' })).items;
+    for (let i = 1; i < items.length; i++) expect(items[i].hash).toBe(items[i - 1].prevHash);
+  });
+});
+
+describe('housekeeping', () => {
+  it('validates addresses before touching the chain', async () => {
+    expect((await app.inject({ method: 'GET', url: '/api/circuits/not-an-address' })).statusCode).toBe(400);
+    expect((await app.inject({ method: 'POST', url: '/api/circuits/0x123/scan' })).statusCode).toBe(400);
+    expect(pinnedRead).not.toHaveBeenCalled();
+  });
+
+  it('unknown API routes are a JSON 404, never the web app', async () => {
+    const r = await app.inject({ method: 'GET', url: '/api/nope' });
+    expect(r.statusCode).toBe(404);
+    expect(json(r)).toEqual({ error: 'not found' });
+  });
+});

@@ -4,7 +4,7 @@
   "description": "Deterministic BISP eligibility verification from on-chain circuits on X Layer",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "vitest run",
     "day1": "tsx src/verify/day1.ts",
     "day2": "tsx src/verify/day2.ts",
     "start": "tsx src/server/index.ts",
@@ -20,7 +20,8 @@
     "tapeout:execute": "tsx src/tapeout/cli.ts execute",
     "anchor:rehearse": "tsx src/anchor/cli.ts rehearse",
     "anchor:deploy": "tsx src/anchor/cli.ts deploy",
-    "anchor": "tsx src/anchor/cli.ts anchor"
+    "anchor": "tsx src/anchor/cli.ts anchor",
+    "test:watch": "vitest"
   },
   "keywords": [],
   "author": "",

@@ -31,7 +31,7 @@ export async function assertSpendAllowed(opts: {
   /** what is being spent on, for error messages */
   what: string;
 }): Promise<void> {
-  const chainId = await opts.publicClient.getChainId();
+  const chainId = Number(await opts.publicClient.getChainId());
   if (chainId !== 196) throw new Error(`refusing: chain id ${chainId} is not X Layer (196)`);
   const local = isLocalRpc(opts.rpcUrl);
 
