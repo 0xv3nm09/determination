@@ -1,193 +1,251 @@
-import { useEffect, useState } from 'react';
-import { Download, FlaskConical, Loader2, ShieldCheck, ShieldAlert } from 'lucide-react';
-import { api } from '../lib/types';
+import { useCallback, useEffect, useState } from 'react';
+import { Download, FlaskConical, Loader2, Play, ShieldAlert, ShieldCheck } from 'lucide-react';
+import type { Page } from '../App';
+import { PUBLISHED_RULE_ID, api, fmt, type CounterexampleRow, type RuleView, type SweepSummary } from '../lib/types';
+import { CopyBtn } from './CopyBtn';
+import { RuleLabelPill, RowStatusPill } from './StatusPill';
 
-interface SweepSummary {
-  sweepId: number;
-  ts: number;
-  total: number;
-  agree: number;
-  disagree: number;
-  netlistSha256: string;
-  gateCount: number;
-  citation: string;
-}
+type Filter = 'disagreement' | 'chain_unavailable' | 'all';
 
-interface CexRow {
-  id: number;
-  pmt: number;
-  disabledMember: number;
-  govtEmployee: number;
-  govtEmployeeSpouse: number;
-  largeLandholder: number;
-  vecHex: string;
-  circuitOut: number;
-  publishedOut: number;
-  agree: number;
-}
+const FILTERS: { id: Filter; label: string }[] = [
+  { id: 'disagreement', label: 'disagreements' },
+  { id: 'chain_unavailable', label: 'chain unavailable' },
+  { id: 'all', label: 'all rows' },
+];
 
 /**
- * Counterexamples page (audit C5 / expansion §5.2) — the signature beat.
- * Full exhaustive sweep of the declared input space, compiled netlist vs
- * the independently-written published description. Zero disagreements is
- * presented as the positive claim it is; a non-zero count would name vectors.
+ * The counterexample log (FR-07 / FR-08) — the signature beat.
+ *
+ * Every valid vector is evaluated by the compiled netlist and by the rule's
+ * independent description and — once the circuit is live — by the circuit
+ * itself on X Layer. A sweep with two legs is labelled two legs; it never
+ * borrows the authority of a third.
  */
-export function Counterexamples() {
-  const [latest, setLatest] = useState<SweepSummary | null>(null);
-  const [rows, setRows] = useState<CexRow[]>([]);
-  const [busy, setBusy] = useState(false);
+export function Counterexamples({ initialRuleId, rules, go }: { initialRuleId: string | null; rules: RuleView[]; go: (p: Page, ...rest: string[]) => void }) {
+  const [ruleId, setRuleId] = useState(initialRuleId ?? PUBLISHED_RULE_ID);
+  const [filter, setFilter] = useState<Filter>('disagreement');
+  const [summary, setSummary] = useState<SweepSummary | null>(null);
+  const [rows, setRows] = useState<CounterexampleRow[]>([]);
+  const [busy, setBusy] = useState<'local' | 'chain' | null>(null);
+  const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
 
-  const load = () =>
-    api<{ latest: SweepSummary | null; rows: CexRow[] }>('/api/counterexamples')
-      .then((r) => {
-        setLatest(r.latest);
-        setRows(r.rows);
-      })
-      .catch((e) => setErr((e as Error).message));
+  const rule = rules.find((r) => r.ruleId === ruleId);
+  const live = rule?.circuit.status === 'live';
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const r = await api<{ latest: SweepSummary | null; rows: CounterexampleRow[] }>(
+        `/api/counterexamples?ruleId=${encodeURIComponent(ruleId)}&limit=2000&status=${filter}`,
+      );
+      setSummary(r.latest);
+      setRows(r.rows);
+      setErr(null);
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  }, [ruleId, filter]);
 
   useEffect(() => {
     load();
-  }, []);
+  }, [load]);
 
-  const run = async () => {
-    setBusy(true);
+  const run = async (onChain: boolean) => {
+    setBusy(onChain ? 'chain' : 'local');
     setErr(null);
     try {
-      await api<SweepSummary>('/api/sweep', { method: 'POST' });
+      await api<SweepSummary>('/api/sweep', { method: 'POST', body: JSON.stringify({ ruleId, onChain }) });
+      setFilter('disagreement');
       await load();
     } catch (e) {
       setErr((e as Error).message);
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
-  const disagreements = rows.filter((r) => !r.agree);
-  const shownAgree = rows.filter((r) => r.agree).slice(0, 12);
+  const onMainnet = summary?.legs === 3 && summary.chain === 'xlayer';
+  const clean = summary !== null && summary.disagreements.netlist_vs_description === 0 && summary.disagreements.chain_vs_netlist === 0;
 
   return (
     <div className="space-y-4">
-      <div className={`card card-gradient flex flex-wrap items-center justify-between gap-3 px-5 py-4 ${latest ? (latest.disagree === 0 ? 'border-ok/40' : 'border-danger/40') : ''}`}>
-        <div className="flex items-center gap-3">
-          {latest ? (
-            latest.disagree === 0 ? (
-              <ShieldCheck size={22} className="text-ok" />
-            ) : (
-              <ShieldAlert size={22} className="text-danger" />
-            )
-          ) : (
-            <FlaskConical size={22} className="text-muted" />
-          )}
-          <div>
-            <div className="font-display text-lg font-bold">
-              {latest
-                ? latest.disagree === 0
-                  ? `${latest.agree.toLocaleString()}/${latest.total.toLocaleString()} vectors agree`
-                  : `${latest.disagree} counterexample${latest.disagree === 1 ? '' : 's'} found`
-                : 'No sweep yet'}
-            </div>
-            <div className="text-[12px] text-muted">
-              {latest
-                ? `sweep #${latest.sweepId} · compiled netlist (${latest.gateCount} gates, sha ${latest.netlistSha256.slice(0, 10)}…) vs the independently-written published description`
-                : 'run the exhaustive sweep — every valid vector, circuit vs publication'}
+      <div className={`card card-gradient px-5 py-4 ${summary ? (clean ? 'border-ok/40' : 'border-danger/40') : ''}`}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            {summary ? clean ? <ShieldCheck size={22} className="text-ok" /> : <ShieldAlert size={22} className="text-danger" /> : <FlaskConical size={22} className="text-muted" />}
+            <div>
+              <div className="font-display text-lg font-bold">
+                {summary ? `${fmt(summary.threeWayAgrees)}/${fmt(summary.total)} vectors agree` : 'No sweep yet'}
+              </div>
+              <div className="text-[12px] text-muted">
+                {summary
+                  ? onMainnet
+                    ? `across the compiled netlist, the independent description and X Layer mainnet itself — every vector, pinned at block ${fmt(summary.blockNumber)}`
+                    : `across the compiled netlist and the independent description — ${summary.legsLabel ?? '2 of 3 legs'}`
+                  : 'run the exhaustive sweep: every valid vector, circuit against description'}
+              </div>
             </div>
           </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {summary && (
+              <a className="btn-ghost" href={`/api/counterexamples.csv?sweepId=${summary.sweepId}`} download>
+                <Download size={14} /> CSV
+              </a>
+            )}
+            {live && (
+              <button className="btn-lime" onClick={() => run(true)} disabled={busy !== null} title="Evaluate all 1,616 vectors on X Layer mainnet, at one pinned block">
+                {busy === 'chain' ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}
+                {busy === 'chain' ? 'evaluating on chain…' : 'Sweep on chain'}
+              </button>
+            )}
+            <button className="btn-primary" onClick={() => run(false)} disabled={busy !== null} title="Re-run the two local legs: compiled netlist against the independent description">
+              {busy === 'local' ? <Loader2 size={14} className="animate-spin" /> : <FlaskConical size={14} />}
+              {busy === 'local' ? 'sweeping 1,616 vectors…' : live ? 'Sweep locally' : 'Run sweep'}
+            </button>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          {latest && (
-            <a className="btn-ghost" href={`/api/counterexamples.csv?sweepId=${latest.sweepId}`} download>
-              <Download size={14} /> CSV
-            </a>
-          )}
-          <button className="btn-primary" onClick={run} disabled={busy}>
-            {busy ? <Loader2 size={14} className="animate-spin" /> : <FlaskConical size={14} />}
-            {busy ? 'sweeping 1,616 vectors…' : 'Run sweep'}
-          </button>
+
+        <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-edge/60 pt-3">
+          <select className="input !w-auto !py-1.5 text-[12px]" value={ruleId} onChange={(e) => setRuleId(e.target.value)} aria-label="Rule version">
+            {rules.map((r) => (
+              <option key={r.ruleId} value={r.ruleId}>
+                {r.label === 'PUBLISHED' ? 'BISP Kafaalat as published (32 / 37)' : `what-if — ${r.title}`}
+              </option>
+            ))}
+          </select>
+          <RuleLabelPill label={rule?.label} />
+          <span className="ml-auto flex rounded-lg border border-edge bg-raised p-0.5">
+            {FILTERS.map((f) => (
+              <button
+                key={f.id}
+                onClick={() => setFilter(f.id)}
+                className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${filter === f.id ? 'bg-accent/20 text-accent-bright' : 'text-muted hover:text-ink'}`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </span>
         </div>
       </div>
+
       {err && <div className="rounded-lg border border-danger/40 bg-danger/10 px-4 py-2.5 text-[12px] text-danger">{err}</div>}
 
-      {latest && (
-        <>
-          <div className="card px-5 py-4">
-            <div className="text-[12px] leading-relaxed text-muted">
-              <b className="text-ink">What this proves.</b> Every one of the 1,616 valid vectors (101 PMT
-              scores × 2⁴ flags) was evaluated by the compiled NAND netlist and by the published rule —
-              written from BISP's publication in a module that shares no code or constants with the
-              compiler (enforced by the import-graph guard). Each row below carries the full evidence:
-              the packed vector, both outputs. Zero disagreements is a positive claim anyone can
-              re-check by re-running the sweep.
-            </div>
-            <div className="mt-2 font-mono text-[10.5px] text-muted">{latest.citation}</div>
+      {summary && (
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+          <Leg
+            label="netlist = description"
+            value={`${fmt(summary.netlistAgrees)}/${fmt(summary.total)}`}
+            ok={summary.disagreements.netlist_vs_description === 0}
+            note={summary.checkedAgainst === 'published-literal' ? 'the description is the publication, with its own literals' : 'the description is the what-if with its constants'}
+          />
+          <Leg
+            label="circuit answered on chain"
+            value={summary.legs === 2 ? 'not attempted' : `${fmt(summary.chainAnswered)}/${fmt(summary.total)}`}
+            ok={summary.legs === 2 ? null : summary.disagreements.chain_unavailable === 0}
+            note={summary.legs === 2 ? 'the circuit is not live, so there is no third leg' : `${fmt(summary.disagreements.chain_unavailable)} unanswered — RPC weather, not evidence`}
+          />
+          <Leg
+            label="chain = local engine"
+            value={summary.legs === 2 ? '—' : `${fmt(summary.chainAgrees)}/${fmt(summary.chainAnswered)}`}
+            ok={summary.legs === 2 ? null : summary.disagreements.chain_vs_netlist === 0}
+            note="the strongest claim: X Layer's own eval() agrees with this machine"
+          />
+        </div>
+      )}
+
+      {summary && (
+        <div className="card px-5 py-4 text-[12px] leading-relaxed text-muted">
+          <b className="text-ink">What this proves.</b> Each of the {fmt(summary.total)} valid household profiles (101 PMT scores × 2⁴ flags) is
+          evaluated by the compiled NAND netlist and by the rule written independently from{' '}
+          {summary.checkedAgainst === 'published-literal' ? 'the publication' : 'the what-if definition'} — in a module that shares no code or
+          constants with the compiler, enforced by an import-graph guard. Every row carries its own evidence below and in the CSV.{' '}
+          {clean
+            ? 'Zero disagreements is a positive claim anyone can re-check by re-running the sweep.'
+            : 'A disagreement is a counterexample: the rule as hardware does not match the rule as written.'}
+        </div>
+      )}
+
+      {loading ? (
+        <div className="card flex items-center justify-center px-4 py-10">
+          <Loader2 size={22} className="animate-spin text-muted" />
+        </div>
+      ) : (
+        <div className="card overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-edge bg-raised/60 px-4 py-2.5">
+            <div className="kicker !mb-0">Evidence — {filter === 'all' ? `all ${fmt(rows.length)} rows shown` : `${fmt(rows.length)} ${FILTERS.find((f) => f.id === filter)?.label}`}</div>
+            {summary && (
+              <button className="text-[10px] text-muted hover:text-accent" onClick={() => go('registry')} title={summary.netlistSha256}>
+                sweep #{summary.sweepId} · {summary.gateCount} gates · netlist <span className="font-mono">{summary.netlistSha256.slice(0, 10)}…</span>
+              </button>
+            )}
           </div>
-
-          {disagreements.length > 0 && (
-            <div className="card border border-danger/40 px-5 py-4">
-              <div className="kicker mb-3 text-danger">Counterexamples — circuit disagrees with the publication</div>
-              <table className="w-full text-[12px]">
-                <thead>
-                  <tr className="text-left text-[10px] uppercase tracking-[0.14em] text-muted">
-                    <th className="pb-2">pmt</th>
-                    <th className="pb-2">flags (d/g/s/l)</th>
-                    <th className="pb-2">packed</th>
-                    <th className="pb-2">circuit</th>
-                    <th className="pb-2">published</th>
-                  </tr>
-                </thead>
-                <tbody className="font-mono">
-                  {disagreements.map((r) => (
-                    <tr key={r.id} className="border-t border-edge/50 text-danger">
-                      <td className="py-1.5">{r.pmt}</td>
-                      <td className="py-1.5">{r.disabledMember}{r.govtEmployee}{r.govtEmployeeSpouse}{r.largeLandholder}</td>
-                      <td className="py-1.5 text-accent">{r.vecHex}</td>
-                      <td className="py-1.5">{r.circuitOut}</td>
-                      <td className="py-1.5">{r.publishedOut}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+          {rows.length === 0 ? (
+            <div className="px-4 py-10 text-center text-[13px] text-muted">
+              {summary ? (filter === 'disagreement' ? 'No disagreements. Nothing in the log contradicts the rule.' : 'No rows of this kind in this sweep.') : 'No sweep yet — run one.'}
             </div>
-          )}
-
-          {disagreements.length === 0 && rows.length > 0 && (
-            <div className="card px-5 py-4">
-              <div className="kicker mb-3">Evidence sample — agreeing vectors (of {latest.total.toLocaleString()})</div>
+          ) : (
+            <div className="overflow-x-auto">
               <table className="w-full text-[12px]">
                 <thead>
                   <tr className="text-left text-[10px] uppercase tracking-[0.14em] text-muted">
-                    <th className="pb-2">pmt</th>
-                    <th className="pb-2">flags (d/g/s/l)</th>
-                    <th className="pb-2">packed</th>
-                    <th className="pb-2">circuit</th>
-                    <th className="pb-2">published</th>
-                    <th className="pb-2">verdict</th>
+                    <th className="px-4 py-2">pmt</th>
+                    <th className="px-4 py-2">disabled</th>
+                    <th className="px-4 py-2">excluded as</th>
+                    <th className="px-4 py-2">packed</th>
+                    <th className="px-4 py-2">netlist</th>
+                    <th className="px-4 py-2">description</th>
+                    <th className="px-4 py-2">on chain</th>
+                    <th className="px-4 py-2">status</th>
                   </tr>
                 </thead>
                 <tbody className="font-mono">
-                  {shownAgree.map((r) => (
-                    <tr key={r.id} className="border-t border-edge/50">
-                      <td className="py-1.5">{r.pmt}</td>
-                      <td className="py-1.5">{r.disabledMember}{r.govtEmployee}{r.govtEmployeeSpouse}{r.largeLandholder}</td>
-                      <td className="py-1.5 text-accent">{r.vecHex}</td>
-                      <td className="py-1.5">{r.circuitOut}</td>
-                      <td className="py-1.5">{r.publishedOut}</td>
-                      <td className="py-1.5">
-                        <span className={`pill ${r.circuitOut ? 'bg-ok/15 text-ok border border-ok/30' : 'bg-danger/15 text-danger border border-danger/30'}`}>
-                          {r.circuitOut ? 'ELIGIBLE' : 'NOT ELIGIBLE'}
-                        </span>
+                  {rows.map((r) => (
+                    <tr key={r.id} className="border-t border-edge/50 hover:bg-accent/5">
+                      <td className="px-4 py-1.5">{r.pmt}</td>
+                      <td className="px-4 py-1.5">{r.disabledMember ? 'yes' : 'no'}</td>
+                      <td className="px-4 py-1.5">{excludedAs(r)}</td>
+                      <td className="px-4 py-1.5 text-accent">
+                        {r.vecHex} <CopyBtn value={r.vecHex} />
+                      </td>
+                      <td className={r.circuitOut ? 'text-ok' : 'text-danger'}>{r.circuitOut ? 'ELIGIBLE' : 'NOT ELIGIBLE'}</td>
+                      <td className={r.descriptionOut ? 'text-ok' : 'text-danger'}>{r.descriptionOut ? 'ELIGIBLE' : 'NOT ELIGIBLE'}</td>
+                      <td className="px-4 py-1.5">
+                        {r.chainOut === null ? <span className="text-slate-500">—</span> : <span className={r.chainOut ? 'text-ok' : 'text-danger'}>{r.chainOut ? 'ELIGIBLE' : 'NOT ELIGIBLE'}</span>}
+                      </td>
+                      <td className="px-4 py-1.5">
+                        <RowStatusPill status={r.status} />
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-              <div className="mt-3 text-[11px] text-muted">
-                The full 1,616-row log is in the CSV export — per-row evidence, exactly as swept.
-              </div>
             </div>
           )}
-        </>
+          {summary && rows.length > 0 && rows.length < summary.total && (
+            <div className="border-t border-edge/60 px-4 py-2 text-[11px] text-muted">
+              Showing {fmt(rows.length)} of {fmt(summary.total)}. The full log is in the CSV.
+            </div>
+          )}
+        </div>
       )}
+    </div>
+  );
+}
+
+function excludedAs(r: CounterexampleRow): string {
+  const e = [r.govtEmployee && 'govt', r.govtEmployeeSpouse && 'spouse', r.largeLandholder && 'land'].filter(Boolean);
+  return e.length ? e.join(' + ') : '—';
+}
+
+function Leg({ label, value, ok, note }: { label: string; value: string; ok: boolean | null; note: string }) {
+  return (
+    <div className="card px-4 py-4">
+      <div className="kicker mb-1.5 text-[10px]">{label}</div>
+      <div className={`font-display text-2xl font-bold ${ok === null ? 'text-muted' : ok ? 'text-ink' : 'text-danger'}`}>{value}</div>
+      <div className="mt-0.5 text-[11px] text-muted">{note}</div>
     </div>
   );
 }

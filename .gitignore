@@ -13,3 +13,5 @@ data/health-snapshot.json
 .tools/
 chain-artifacts/
 data-rehearsal/
+web/tsconfig.tsbuildinfo
+*.tsbuildinfo

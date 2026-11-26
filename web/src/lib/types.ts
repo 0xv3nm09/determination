@@ -1,4 +1,8 @@
-/** Shared API types — single source for the web app (audit C7). */
+/** Shared API types — single source for the web app (audit C7). Mirrors the server. */
+
+export type RuleLabel = 'PUBLISHED' | 'HYPOTHETICAL';
+export type CircuitStatus = 'compiled' | 'live';
+export type RowStatus = 'agree' | 'netlist_vs_description' | 'chain_vs_netlist' | 'chain_unavailable';
 
 export interface GateRun {
   gate: string;
@@ -9,10 +13,13 @@ export interface GateRun {
   counts?: Record<string, number | string>;
 }
 
-export interface RegistryEntry {
+export interface RuleView {
   ruleId: string;
+  label: RuleLabel;
+  title: string;
+  note: string;
   ruleText: string;
-  citation: string;
+  citation: string | null;
   pins: string;
   nIn: number;
   nOut: number;
@@ -21,8 +28,114 @@ export interface RegistryEntry {
   byteLength: number;
   netlistSha256: string;
   netlistHex: string;
-  circuit: { status: 'compiled' | 'live'; processor: string | null; circuitId: number | null };
-  livenessProbe: { processor: string; circuitId: number };
+  checkedAgainst: 'published-literal' | 'parameterised';
+  circuit: {
+    status: CircuitStatus;
+    processor: string | null;
+    circuitId: number | null;
+    problem: string | null;
+    tapedAt: number | null;
+    tapeoutTx: string | null;
+  };
+}
+
+export interface SweepSummary {
+  sweepId: number;
+  ruleId: string;
+  ts: number;
+  legs: 2 | 3;
+  chain: 'none' | 'xlayer' | 'fork-rehearsal';
+  blockHash: string | null;
+  blockNumber: string | null;
+  total: number;
+  netlistAgrees: number;
+  chainAnswered: number;
+  chainAgrees: number;
+  threeWayAgrees: number;
+  netlistSha256: string;
+  gateCount: number;
+  byteLength: number;
+  checkedAgainst: 'published-literal' | 'parameterised';
+  disagreements: Record<RowStatus, number>;
+  legsLabel?: string;
+}
+
+export interface CounterexampleRow {
+  id: number;
+  sweepId: number;
+  pmt: number;
+  disabledMember: number;
+  govtEmployee: number;
+  govtEmployeeSpouse: number;
+  largeLandholder: number;
+  vecHex: string;
+  circuitOut: number;
+  descriptionOut: number;
+  chainOut: number | null;
+  status: RowStatus;
+}
+
+export interface DriftResult {
+  from: RuleView;
+  to: RuleView;
+  total: number;
+  gained: number;
+  lost: number;
+  unchanged: number;
+  moved: {
+    pmt: number;
+    disabledMember: number;
+    govtEmployee: number;
+    govtEmployeeSpouse: number;
+    largeLandholder: number;
+    vecHex: string;
+    fromOut: 0 | 1;
+    toOut: 0 | 1;
+    fromChain: 0 | 1 | null;
+    toChain: 0 | 1 | null;
+  }[];
+  chain: {
+    attempted: boolean;
+    node: 'none' | 'xlayer' | 'fork-rehearsal';
+    blockHash: string | null;
+    blockNumber: string | null;
+    proven: number;
+  };
+  computedAt: number;
+}
+
+export interface AnchorStatus {
+  configured: boolean;
+  contract: string | null;
+  anchorer: string | null;
+  ledgerLength: number;
+  chainIntact: boolean;
+  lastAnchoredSeq: number | null;
+  anchoredRoot: string | null;
+  localHeadAtSeq: string | null;
+  matches: boolean | null;
+  pending: number;
+  error: string | null;
+}
+
+export interface Rehearsal {
+  mode: 'rehearsal-fork';
+  note: string;
+  ranAt: number | null;
+  tapeouts: {
+    ruleId: string;
+    label: RuleLabel;
+    gateCount: number;
+    circuitId: number;
+    readBackMatches: boolean;
+    total: number;
+    chainAgreesWithLocal: number;
+    blockNumber: string;
+    ok: boolean;
+  }[];
+  sweep: { total: number; threeWayAgrees: number; legs: number; blockNumber: string | null } | null;
+  determinations: { pmt: number; decision: string; fr02: string | null; corroborated: boolean | null }[];
+  anchor: { ranAt: number; checks: { name: string; pass: boolean }[]; seq: number } | null;
 }
 
 export interface Health {
@@ -34,21 +147,37 @@ export interface Health {
     address: string;
     nextId: string;
     implementation: string | null;
+    beacon?: string | null;
     drift: { value: string | null; readStatus: 'ok' | 'not_proxy' | 'read_failed'; baseline: string | null; changed: boolean };
   };
-  mode?: string;
-  registry?: RegistryEntry;
+  integrity?: { ok: boolean; problems: string[] };
+  registry?: RuleView;
+  rules?: RuleView[];
+  fr02?: Record<string, Fr02State>;
   ledger?: { intact: boolean; length: number; brokenAt?: number };
-  sweep?: { sweepId: number; total: number; agree: number; disagree: number; gateCount: number } | null;
+  sweep?: SweepSummary | null;
   gates?: Record<string, GateRun>;
+  anchor?: AnchorStatus;
+  rehearsal?: Rehearsal | null;
   stale?: unknown;
   staleAt?: number;
   error?: string;
 }
 
+export type Fr02Status = 'not_applicable' | 'verified' | 'mismatch' | 'unverified';
+export interface Fr02State {
+  ruleId: string;
+  status: Fr02Status;
+  blockHash: string | null;
+  blockNumber: string | null;
+  checkedAt: number | null;
+  ttlMs: number;
+}
+
 export interface VerifyResult {
   decision: 'ELIGIBLE' | 'NOT_ELIGIBLE' | 'WITHHELD';
-  withholdReason?: 'disagreement';
+  withholdReason: 'disagreement' | 'netlist_mismatch' | null;
+  rule: { ruleId: string; label: RuleLabel; title: string };
   vector: {
     pmt: number;
     disabledMember: boolean;
@@ -56,7 +185,10 @@ export interface VerifyResult {
     govtEmployeeSpouse: boolean;
     largeLandholder: boolean;
   };
+  /** the exact bytes the server evaluated */
   packed: string;
+  /** what the compiled netlist said, regardless of withholding */
+  localDecision: 'ELIGIBLE' | 'NOT_ELIGIBLE';
   localOutputBits: boolean[];
   netlistSha256: string;
   gateCount: number;
@@ -65,25 +197,60 @@ export interface VerifyResult {
   attestation: {
     claim: string;
     circuits: number;
-    block?: string;
-    ts: number;
+    block: string | null;
+    ts: number | null;
     source: string;
   };
-  liveness:
-    | {
-        processor: string;
-        circuitId: number;
-        onChainOutput: string;
-        pinned: boolean;
-        outcome: 'ok' | 'rpc_unreachable' | 'drift' | 'disagreement' | 'not_run';
-      }
-    | null;
-  corroboration: null | { compared: boolean; matches: boolean };
+  /** compiled mode only: the on-chain path is alive. NOT a check of this rule. */
+  liveness: {
+    processor: string;
+    circuitId: number;
+    onChainOutput: string;
+    outcome: 'ok' | 'rpc_unreachable' | 'probe_reverted';
+  } | null;
+  /** live mode only */
+  fr02: Fr02State | null;
+  /** live mode only: the circuit itself, evaluated on chain and compared */
+  corroboration: { compared: true; matches: boolean; onChainOutput: string; blockHash: string } | null;
   ledgerHash: string;
   ledgerPrevHash: string;
   ledgerSeq: number;
   receipt: string;
 }
+
+export interface RecomputeResult {
+  row: Record<string, unknown>;
+  ruleId: string;
+  label: RuleLabel;
+  withheld: boolean;
+  withholdReason: string | null;
+  recomputed: { decision: 'ELIGIBLE' | 'NOT_ELIGIBLE'; localOut: number; matches: boolean | null };
+}
+
+export interface TapeoutPlan {
+  mode: 'unsigned-plan';
+  ruleId: string;
+  label: RuleLabel;
+  circuit: { nIn: number; nOut: number; gates: number; bytes: number; netlistSha256: string };
+  chainId: number;
+  processor: string;
+  processorName: string | null;
+  transistors: string;
+  readAt: { blockNumber: string; blockHash: string };
+  fees: {
+    tapeout: { wei: string; okb: string };
+    nandMintPrice: { wei: string; okb: string };
+    protocolFee: { wei: string; okb: string };
+    mintValue: { wei: string; okb: string };
+    totalValue: { wei: string; okb: string };
+    note: string;
+  };
+  supply: { cap: string; minted: string; remaining: string; sufficient: boolean };
+  nextId: string;
+  steps: { step: 'mint' | 'tapeout'; to: string; call: string; args: string[]; data: string; value: { wei: string; okb: string } }[];
+}
+
+export const PUBLISHED_RULE_ID = 'BISP-KAFAALAT-V2';
 
 export const OKLINK = {
   address: (a: string) => `https://www.oklink.com/x-layer/address/${a}`,
@@ -93,6 +260,9 @@ export const OKLINK = {
 
 export const short = (h: string | null | undefined, n = 10) =>
   h ? `${h.slice(0, n + 2)}…${h.slice(-4)}` : '—';
+
+export const fmt = (n: number | string | null | undefined) =>
+  n === null || n === undefined ? '—' : Number(n).toLocaleString('en-US');
 
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {

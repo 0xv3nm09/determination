@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, ChevronDown, ChevronRight, Link2, Loader2, ShieldAlert } from 'lucide-react';
-import { api, short, OKLINK } from '../lib/types';
-import { StatusPill } from './StatusPill';
+import { OKLINK, api, fmt, short, type Health } from '../lib/types';
+import { CopyBtn } from './CopyBtn';
+import { DecisionPill, StatusPill } from './StatusPill';
 
 interface LedgerEntry {
   seq: number;
@@ -12,16 +13,22 @@ interface LedgerEntry {
   hash: string;
 }
 
-export function Ledger({ focusSeq }: { focusSeq: string | null }) {
+const KIND_LABEL: Record<string, string> = {
+  determination: 'determination',
+  'determination.offline-seed': 'seeded offline',
+  sweep: 'sweep',
+  'drift.finding': 'drift finding',
+  'census.scan': 'census scan',
+};
+
+export function Ledger({ focusSeq, health }: { focusSeq: string | null; health: Health | null }) {
   const [items, setItems] = useState<LedgerEntry[]>([]);
   const [verification, setVerification] = useState<{ intact: boolean; brokenAt?: number; length: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState<number | null>(focusSeq ? Number(focusSeq) : null);
 
   const load = () =>
-    api<{ items: LedgerEntry[]; verification: { intact: boolean; brokenAt?: number; length: number } }>(
-      '/api/ledger?limit=100',
-    )
+    api<{ items: LedgerEntry[]; verification: { intact: boolean; brokenAt?: number; length: number } }>('/api/ledger?limit=200')
       .then((r) => {
         setItems(r.items);
         setVerification(r.verification);
@@ -34,46 +41,78 @@ export function Ledger({ focusSeq }: { focusSeq: string | null }) {
     return () => clearInterval(t);
   }, []);
 
-  // deep-link param changes must propagate to the open entry (audit: chain walk)
+  // a changed deep link (#ledger/N) must open that entry — this is how the chain is walked
   useEffect(() => {
     if (focusSeq) setOpen(Number(focusSeq));
   }, [focusSeq]);
+
+  const anchor = health?.anchor ?? null;
 
   return (
     <div className="space-y-4">
       <div className="card card-gradient flex flex-wrap items-center justify-between gap-3 px-5 py-4">
         <div className="flex items-center gap-3">
-          {verification ? (
-            verification.intact ? (
-              <CheckCircle2 size={22} className="text-ok" />
-            ) : (
-              <ShieldAlert size={22} className="text-danger" />
-            )
-          ) : (
-            <Loader2 size={22} className="animate-spin text-muted" />
-          )}
+          {verification ? verification.intact ? <CheckCircle2 size={22} className="text-ok" /> : <ShieldAlert size={22} className="text-danger" /> : <Loader2 size={22} className="animate-spin text-muted" />}
           <div>
             <div className="font-display text-lg font-bold">
               {verification ? (verification.intact ? 'Chain intact' : `Chain broken at #${verification.brokenAt}`) : '…'}
             </div>
             <div className="text-[12px] text-muted">
-              {verification?.length ?? 0} entries · every hash covers the previous hash · walk the chain by
-              opening any entry
+              {fmt(verification?.length)} entries · every hash covers the previous hash · open an entry to walk the chain
             </div>
           </div>
         </div>
         <StatusPill status={verification?.intact ? 'INTACT' : verification ? 'BROKEN' : 'PENDING'} />
       </div>
 
+      {/* anchoring: the chain proves consistency; an anchor proves time */}
+      <div className={`card flex flex-wrap items-center justify-between gap-3 px-5 py-4 ${anchor?.matches === true ? 'border-ok/30' : anchor?.matches === false ? 'border-danger/40' : ''}`}>
+        <div className="min-w-0">
+          <div className="kicker text-[10px]">Anchored on X Layer</div>
+          {!anchor?.configured ? (
+            <div className="mt-1 text-[12px] text-muted">
+              Not deployed yet. The hash chain proves the ledger is internally consistent; anchoring its head on chain is what proves <i>when</i> an entry
+              existed. {health?.rehearsal?.anchor && <span className="text-amber">The anchor contract passed a rehearsal on a local fork.</span>}
+            </div>
+          ) : anchor.matches === true ? (
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]">
+              <span className="text-ok">
+                <b>#{fmt(anchor.lastAnchoredSeq)}</b> is anchored — the root on chain equals the head recomputed here.
+              </span>
+              <span className="font-mono text-[11px] text-muted">
+                {short(anchor.anchoredRoot, 12)} <CopyBtn value={anchor.anchoredRoot ?? ''} />
+              </span>
+              {anchor.contract && (
+                <a className="text-[11px] text-accent hover:underline" href={OKLINK.address(anchor.contract)} target="_blank" rel="noreferrer">
+                  contract on OKLink ↗
+                </a>
+              )}
+            </div>
+          ) : (
+            <div className="mt-1 text-[12px] text-danger">
+              The root on chain does <b>not</b> match the ledger recomputed here for #{fmt(anchor.lastAnchoredSeq)}.{' '}
+              {anchor.error ? `(${anchor.error})` : 'Treat the ledger as unreliable until this is understood.'}
+            </div>
+          )}
+          {anchor?.configured && anchor.pending > 0 && (
+            <div className="mt-1 text-[11px] text-amber">
+              {fmt(anchor.pending)} entr{anchor.pending === 1 ? 'y is' : 'ies are'} newer than the last anchor — real, but not yet timestamped on chain.
+            </div>
+          )}
+        </div>
+      </div>
+
       <div className="space-y-2">
         {items.map((e) => {
           const expanded = open === e.seq;
+          const blockHash = typeof e.payload.blockHash === 'string' ? e.payload.blockHash : null;
           return (
             <div key={e.seq} className={`card animate-fadeUp px-4 py-3 ${expanded ? 'border-accent/40' : ''}`}>
-              <button className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 text-left" onClick={() => setOpen(expanded ? null : e.seq)}>
+              <button className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 text-left" onClick={() => setOpen(expanded ? null : e.seq)} aria-expanded={expanded}>
                 <span className="font-mono text-xs font-bold text-accent">#{e.seq}</span>
-                <span className="pill bg-raised border border-edge text-muted">{e.kind}</span>
+                <span className="pill bg-raised border border-edge text-muted">{KIND_LABEL[e.kind] ?? e.kind}</span>
                 <span className="text-[11px] text-muted">{new Date(e.ts).toLocaleString()}</span>
+                {e.kind === 'determination' && <DecisionPill decision={String(e.payload.decision ?? '')} />}
                 <span className="ml-auto flex items-center gap-2 font-mono text-[11px] text-muted">
                   <Link2 size={10} className="inline" />
                   {short(e.hash, 12)}
@@ -81,80 +120,53 @@ export function Ledger({ focusSeq }: { focusSeq: string | null }) {
                 </span>
               </button>
 
-              {!expanded && e.kind === 'determination' && (
-                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted">
-                  <span>
-                    vector:{' '}
-                    <b className="text-ink">pmt={String((e.payload.vector as Record<string, unknown> | undefined)?.pmt)}</b>
-                  </span>
-                  <span>
-                    decision:{' '}
-                    <b className={String(e.payload.decision) === 'ELIGIBLE' ? 'text-ok' : String(e.payload.decision) === 'WITHHELD' ? 'text-amber' : 'text-danger'}>
-                      {String(e.payload.decision)}
-                    </b>
-                  </span>
-                  <span>block {String(e.payload.blockNumber)}</span>
-                  {(e.payload.liveness as { outcome?: string } | undefined)?.outcome && (
-                    <span className="pill border border-accent/30 bg-accent/10 text-accent">
-                      liveness {(e.payload.liveness as { outcome: string }).outcome}
-                    </span>
-                  )}
-                </div>
-              )}
-              {!expanded && e.kind === 'census.scan' && (
-                <div className="mt-2 flex flex-wrap items-center gap-x-3 text-[11px] text-muted">
-                  <span className="font-mono">{short(String(e.payload.processor), 12)}</span>
-                  <span>
-                    {String(e.payload.scanned)}/{String(e.payload.total ?? '—')} circuits
-                  </span>
-                </div>
-              )}
+              {!expanded && <Summary e={e} />}
 
               {expanded && (
                 <div className="mt-3 space-y-2 border-t border-edge/60 pt-3 text-[12px]">
                   <div className="grid gap-x-6 gap-y-1.5 md:grid-cols-2">
                     <KV k="entry hash" v={e.hash} copy />
-                    <KV k="covers (prev hash)" v={e.prevHash} copy />
-                    <KV k="block" v={`${e.payload.blockNumber ?? '—'} · ${short((e.payload.blockHash as string) ?? '', 14)}`} link={(e.payload.blockHash as string) ? OKLINK.block(e.payload.blockHash as string) : undefined} />
-                    {e.kind === 'determination' && (
-                      <>
-                        <KV k="packed input" v={String(e.payload.packed ?? '—')} copy />
-                        <KV k="decision" v={String(e.payload.decision)} />
-                        <KV k="netlist sha" v={short(String(e.payload.netlistSha256 ?? ''), 14)} />
-                        <KV k="liveness" v={(e.payload.liveness as { outcome?: string } | undefined)?.outcome ?? '—'} />
-                      </>
+                    <KV k="covers (prev hash)" v={e.prevHash} copy link={e.seq > 1 ? `#ledger/${e.seq - 1}` : undefined} linkLabel={e.seq > 1 ? `#${e.seq - 1} ↗` : undefined} />
+                    {blockHash && (
+                      <KV k="block" v={`${String(e.payload.blockNumber ?? '—')} · ${short(blockHash, 14)}`} copy={blockHash} link={OKLINK.block(blockHash)} linkLabel="OKLink ↗" />
                     )}
+                    {e.kind === 'determination' && <Summary e={e} detail />}
                     {e.kind === 'sweep' && (
                       <>
-                        <KV k="sweep id" v={`#${String(e.payload.sweepId)}`} />
-                        <KV k="result" v={`${String(e.payload.agree)}/${String(e.payload.total)} agree · ${String(e.payload.disagree)} disagree`} />
+                        <KV k="sweep" v={`#${String(e.payload.sweepId)} · ${e.payload.label ?? ''}`} />
+                        <KV k="result" v={`${String(e.payload.threeWayAgrees ?? e.payload.netlistAgrees)}/${String(e.payload.total)} agree · ${e.payload.legs ?? 2} legs`} />
+                      </>
+                    )}
+                    {e.kind === 'drift.finding' && (
+                      <>
+                        <KV k="from → to" v={`${String((e.payload.from as { ruleId?: string })?.ruleId)} → ${String((e.payload.to as { ruleId?: string })?.ruleId)}`} />
+                        <KV k="moved" v={`${String(e.payload.gained)} gained · ${String(e.payload.lost)} lost of ${String(e.payload.total)}`} />
                       </>
                     )}
                     {e.kind === 'census.scan' && (
                       <>
-                        <KV k="scanned" v={`${String(e.payload.scanned)}/${String(e.payload.total ?? '—')} (cap ${String(e.payload.cap ?? '—')})`} />
-                        <KV k="errors" v={String(e.payload.errors)} />
+                        <KV k="processor" v={short(String(e.payload.processor), 14)} copy={String(e.payload.processor)} />
+                        <KV k="scanned" v={`${String(e.payload.scanned)}/${String(e.payload.total ?? '—')} circuits`} />
                       </>
                     )}
+                    <KV k="payload" v={JSON.stringify(e.payload).length + ' bytes'} />
                   </div>
+                  <details className="text-[11px] text-muted">
+                    <summary className="cursor-pointer hover:text-ink">full payload</summary>
+                    <pre className="mt-2 max-h-64 overflow-auto rounded-lg border border-edge bg-bg/70 p-2.5 font-mono text-[10.5px] leading-relaxed text-accent-bright">
+                      {JSON.stringify(e.payload, null, 2)}
+                    </pre>
+                  </details>
                   {e.kind === 'determination' && (
                     <div className="flex flex-wrap gap-2 pt-1">
-                      <a className="btn-ghost !px-2.5 !py-1 text-[11px]" href={`#receipt/DET-${e.seq}-${String(e.hash).slice(0, 8)}`}>
-                        open receipt permalink →
+                      <a className="btn-ghost !px-2.5 !py-1 text-[11px]" href={`#receipt/DET-${e.seq}-${e.hash.slice(0, 8)}`}>
+                        open the receipt ↗
                       </a>
-                      {e.prevHash && Number(e.seq) > 1 && (
+                      {e.seq > 1 && (
                         <a className="btn-ghost !px-2.5 !py-1 text-[11px]" href={`#ledger/${e.seq - 1}`}>
-                          ← walk to previous entry
+                          ← walk to the previous entry
                         </a>
                       )}
-                      <a
-                        className="btn-ghost !px-2.5 !py-1 text-[11px]"
-                        href={`${(e.payload.blockHash as string) ? OKLINK.block(e.payload.blockHash as string) : '#'}`}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        block on OKLink ↗
-                      </a>
                     </div>
                   )}
                 </div>
@@ -163,9 +175,7 @@ export function Ledger({ focusSeq }: { focusSeq: string | null }) {
           );
         })}
         {!loading && items.length === 0 && (
-          <div className="card px-4 py-10 text-center text-[13px] text-muted">
-            Ledger empty — run a determination on the Verify page.
-          </div>
+          <div className="card px-4 py-10 text-center text-[13px] text-muted">Ledger empty — run a determination on the Verify page.</div>
         )}
         {loading && (
           <div className="card flex items-center justify-center px-4 py-10">
@@ -177,27 +187,95 @@ export function Ledger({ focusSeq }: { focusSeq: string | null }) {
   );
 }
 
-function KV({ k, v, copy, link }: { k: string; v: string; copy?: boolean; link?: string }) {
+function Summary({ e, detail }: { e: LedgerEntry; detail?: boolean }) {
+  if (e.kind === 'determination') {
+    const p = e.payload;
+    const withheld = p.decision === 'WITHHELD';
+    const verdict = withheld ? String(p.withholdReason ?? 'WITHHELD').replace(/_/g, ' ') : String(p.decision);
+    return (
+      <div className={`mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted ${detail ? 'contents' : ''}`}>
+        <span>
+          rule <span className="font-mono text-ink">{String(p.ruleId)}</span>
+        </span>
+        <span>
+          vector: <b className="text-ink">pmt={String((p.vector as { pmt?: number } | undefined)?.pmt)}</b>
+        </span>
+        <span className="font-mono text-accent">{String(p.packed)}</span>
+        <span>
+          verdict <b className={withheld ? 'text-amber' : p.decision === 'ELIGIBLE' ? 'text-ok' : 'text-danger'}>{verdict}</b>
+          {withheld && <span className="text-muted"> (local engine said {String(p.localDecision).replace(/_/g, ' ')})</span>}
+        </span>
+        <span>block {String(p.blockNumber)}</span>
+        {p.corroboration ? (
+          <span className="pill border border-ok/30 bg-ok/10 text-ok">corroborated on chain</span>
+        ) : (
+          <span className="pill border border-edge bg-raised text-muted">no circuit on chain — local + attested</span>
+        )}
+      </div>
+    );
+  }
+  if (e.kind === 'sweep') {
+    return (
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 text-[11px] text-muted">
+        <span>
+          sweep #{String(e.payload.sweepId)} · <span className="font-mono text-ink">{String(e.payload.ruleId)}</span>
+        </span>
+        <span>
+          {String(e.payload.netlistAgrees)}/{String(e.payload.total)} netlist = description
+        </span>
+        {e.payload.legs === 3 && <span className="pill border border-ok/30 bg-ok/10 text-ok">3 legs · on chain</span>}
+      </div>
+    );
+  }
+  if (e.kind === 'drift.finding') {
+    return (
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 text-[11px] text-muted">
+        <span>
+          {String((e.payload.from as { ruleId?: string })?.ruleId)} → {String((e.payload.to as { ruleId?: string })?.ruleId)}
+        </span>
+        <span>
+          <b className="text-ok">{String(e.payload.gained)} gained</b> · <b className="text-danger">{String(e.payload.lost)} lost</b>
+        </span>
+      </div>
+    );
+  }
+  if (e.kind === 'census.scan') {
+    return (
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 text-[11px] text-muted">
+        <span className="font-mono">{short(String(e.payload.processor), 12)}</span>
+        <span>
+          {String(e.payload.scanned)}/{String(e.payload.total ?? '—')} circuits cached
+        </span>
+      </div>
+    );
+  }
+  if (e.kind === 'determination.offline-seed') {
+    return <div className="mt-2 text-[11px] text-muted">seeded without a verdict — the chain was unreachable</div>;
+  }
+  return null;
+}
+
+/** `copy` on its own copies `v`; a string copies that instead. */
+function KV({ k, v, copy, link, linkLabel }: { k: string; v: string; copy?: string | boolean; link?: string; linkLabel?: string }) {
+  const copyValue = typeof copy === 'string' ? copy : copy ? v : undefined;
   return (
     <div className="flex items-baseline justify-between gap-3">
       <span className="shrink-0 text-[11px] text-muted">{k}</span>
-      <span className="flex items-center gap-1.5">
-        {link && (
-          <a className="text-[10px] text-accent hover:underline" href={link} target="_blank" rel="noreferrer">
-            OKLink ↗
-          </a>
-        )}
+      <span className="flex min-w-0 items-center gap-1.5">
+        {copyValue && <CopyBtn value={copyValue} />}
+        {link &&
+          (link.startsWith('#') ? (
+            <a className="text-[10px] text-accent hover:underline" href={link}>
+              {linkLabel ?? 'open ↗'}
+            </a>
+          ) : (
+            <a className="text-[10px] text-accent hover:underline" href={link} target="_blank" rel="noreferrer">
+              {linkLabel ?? 'OKLink ↗'}
+            </a>
+          ))}
         <span className="truncate font-mono text-[11px] text-ink" title={v}>
-          {v.length > 40 ? `${v.slice(0, 24)}…${v.slice(-8)}` : v}
+          {v}
         </span>
-        {copy && (
-          <button
-            className="rounded border border-edge bg-raised px-1 text-[9px] text-muted hover:text-accent"
-            onClick={() => navigator.clipboard.writeText(v).catch(() => undefined)}
-          >
-            copy
-          </button>
-        )}
       </span>
     </div>
   );

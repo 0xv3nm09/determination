@@ -12,7 +12,7 @@
     "bisp": "tsx src/verify/bisp.ts",
     "build:web": "npm --prefix web run build",
     "seed": "tsx src/server/seed.ts",
-    "gates": "tsx src/verify/day1.ts && tsx src/verify/day2.ts && tsx src/verify/description-isolation.ts && tsx src/verify/bisp.ts && tsx src/verify/differential.ts",
+    "gates": "tsx src/verify/day1.ts && tsx src/verify/day2.ts && tsx src/verify/description-isolation.ts && tsx src/verify/bisp.ts && tsx src/verify/differential.ts && tsx src/verify/chain-sweep.ts",
     "check": "tsc --noEmit",
     "build:contract": "tsx src/server/compile-anchor.ts",
     "tapeout:plan": "tsx src/tapeout/cli.ts plan",

@@ -104,6 +104,18 @@ addColumnIfMissing('counterexamples', 'chainOut', 'INTEGER');
 addColumnIfMissing('counterexamples', 'status', "TEXT NOT NULL DEFAULT 'agree'");
 addColumnIfMissing('counterexamples', 'ruleId', "TEXT NOT NULL DEFAULT 'BISP-KAFAALAT-V2'");
 
+// Databases from before per-row statuses have a NOT NULL `agree` column with
+// no default, which the current insert does not fill. Drop it (and the index
+// that used it); `status` carries the same information and more.
+const columns = (table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
+if (columns('counterexamples').includes('agree')) {
+  db.exec(`
+    DROP INDEX IF EXISTS idx_cex_sweep;
+    ALTER TABLE counterexamples DROP COLUMN agree;
+    CREATE INDEX IF NOT EXISTS idx_cex_sweep ON counterexamples(sweepId, status);
+  `);
+}
+
 // Sweep rows from before per-sweep summaries existed cannot be attributed to
 // a rule version or a pinned block. They are a derived cache (regenerable in
 // milliseconds; the ledger keeps the sweep entries), so they are dropped.

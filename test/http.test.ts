@@ -13,11 +13,19 @@ const h = vi.hoisted(() => {
 
 vi.mock('../src/chain/client.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/chain/client.js')>();
-  return { ...actual, client: { getBlock: vi.fn(async () => ({ number: 76_000_000n, hash: h.HEAD, timestamp: 1n })) } };
+  return {
+    ...actual,
+    client: {
+      getBlock: vi.fn(async () => ({ number: 76_000_000n, hash: h.HEAD, timestamp: 1n })),
+      getChainId: vi.fn(async () => 196),
+      readContract: vi.fn(),
+    },
+  };
 });
 vi.mock('../src/chain/pinnedCall.js', () => ({ pinnedRead: vi.fn(async () => '0x01') }));
 
 import { pinnedRead } from '../src/chain/pinnedCall.js';
+import { client } from '../src/chain/client.js';
 import { buildApp } from '../src/server/app.js';
 import { verifyChain } from '../src/server/ledger.js';
 
@@ -47,6 +55,46 @@ describe('registry and evidence', () => {
     expect(r.versions.filter((v: { label: string }) => v.label === 'PUBLISHED')).toHaveLength(1);
     expect(r.integrity.ok).toBe(true);
     for (const v of r.versions) expect(v.circuit.status).toBe('compiled');
+  });
+
+  it('quotes the unsigned tape-out plan only for a rule it knows', async () => {
+    expect((await app.inject({ method: 'GET', url: '/api/tapeout/plan?ruleId=NOPE' })).statusCode).toBe(400);
+    const r = json(await app.inject({ method: 'GET', url: '/api/tapeout/plan' }));
+    // no chain in this test: a quote that cannot be read is reported, never invented
+    expect(r.error ?? r.fees?.totalValue).toBeDefined();
+    expect(r.live).not.toBe(true);
+  });
+
+  it('answers a warm tape-out quote instantly, and refreshes an old one without making anyone wait', async () => {
+    const answers: Record<string, unknown> = {
+      TAPEOUT_FEE: 1n, transistors: '0x' + '11'.repeat(20), nextId: 25n, name: 'OrderGuard',
+      mintPrice: 1n, protocolFee: 1n, supplyCap: 10n, minted: 1n,
+    };
+    const readContract = vi.mocked(client.readContract);
+    readContract.mockReset().mockImplementation(async (args: { functionName: string }) => answers[args.functionName]);
+    const url = `/api/tapeout/plan?ruleId=${C30}`;
+
+    // cold: reads the chain
+    const first = json(await app.inject({ method: 'GET', url }));
+    expect(first.fees.totalValue.okb).toBeDefined();
+    const reads = readContract.mock.calls.length;
+    expect(reads).toBeGreaterThan(5);
+
+    // warm: the same quote, no chain reads
+    const second = json(await app.inject({ method: 'GET', url }));
+    expect(readContract.mock.calls.length).toBe(reads);
+    expect(second.readAt).toEqual(first.readAt);
+
+    // expired: still answers at once with the quote it has — and re-reads in the background
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(Date.now() + 61_000);
+      const third = json(await app.inject({ method: 'GET', url }));
+      expect(third.readAt).toEqual(first.readAt);
+      await vi.waitFor(() => expect(readContract.mock.calls.length).toBeGreaterThan(reads));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('serves the gate artifact that every PASS claim is rendered from', async () => {
@@ -83,6 +131,12 @@ describe('the exhaustive sweep over HTTP', () => {
     expect(csv.headers['content-type']).toContain('text/csv');
     expect(csv.body.trimEnd().split('\n')).toHaveLength(1617);
 
+    // every filter tab of the page, including the one that asks for everything
+    for (const status of ['disagreement', 'chain_unavailable', 'all', 'agree']) {
+      const filtered = json(await app.inject({ method: 'GET', url: `/api/counterexamples?status=${status}&limit=5` }));
+      expect(filtered.rows.length, `status=${status}`).toBe(status === 'disagreement' || status === 'chain_unavailable' ? 0 : 5);
+      if (status === 'all' || status === 'agree') expect(filtered.rows.every((r: { status: string }) => r.status === 'agree')).toBe(true);
+    }
     expect((await app.inject({ method: 'GET', url: '/api/counterexamples?sweepId=abc' })).statusCode).toBe(400);
     expect((await app.inject({ method: 'GET', url: '/api/counterexamples.csv?sweepId=9999' })).statusCode).toBe(404);
   });

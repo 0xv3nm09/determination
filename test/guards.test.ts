@@ -62,7 +62,9 @@ describe('the HTTP layer never signs anything', () => {
   it('imports no signing code and no write path', () => {
     const http = text('server/app.ts') + text('server/index.ts');
     expect(http).not.toMatch(/writeContract|deployContract|createWalletClient|privateKeyToAccount/);
-    expect(http).not.toMatch(/executeTapeout|anchorNow|\.\.\/tapeout\//);
+    // it may quote the unsigned plan and show rehearsal evidence; it may not reach the flow or the CLIs
+    expect(http).not.toMatch(/executeTapeout|anchorNow|tapeout\/(flow|cli)|anchor\/cli/);
+    expect(http).not.toMatch(/\.\.\/tapeout\/flow/);
     // the server may READ anchor status and census; that is all
     expect(text('server/app.ts')).toMatch(/anchorStatus/);
   });

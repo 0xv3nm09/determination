@@ -1,17 +1,18 @@
 import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 import {
-  CircuitBoard,
-  Home as HomeIcon,
-  ShieldCheck,
-  ScrollText,
-  Database,
   Activity,
   BookOpen,
+  CircuitBoard,
+  Database,
   FlaskConical,
+  GitCompareArrows,
   Github,
+  Home as HomeIcon,
+  ScrollText,
+  ShieldCheck,
 } from 'lucide-react';
-import { api, type Health } from './lib/types';
+import { PUBLISHED_RULE_ID, api, type Health } from './lib/types';
 import { Home } from './components/Home';
 import { Verify } from './components/Verify';
 import { Census } from './components/Census';
@@ -19,39 +20,62 @@ import { Ledger } from './components/Ledger';
 import { StackPage } from './components/Stack';
 import { Registry } from './components/Registry';
 import { Counterexamples } from './components/Counterexamples';
+import { Drift } from './components/Drift';
 
-export type Page = 'home' | 'verify' | 'census' | 'ledger' | 'stack' | 'registry' | 'counterexamples';
+export type Page = 'home' | 'verify' | 'counterexamples' | 'drift' | 'census' | 'ledger' | 'registry' | 'stack';
 
+/** Short nav labels keep the bar on one line; each page states its full name in its own header. */
 const PAGES: Record<Page, string> = {
   home: 'Home',
   verify: 'Verify',
+  counterexamples: 'Sweep',
+  drift: 'Drift',
   census: 'Census',
   ledger: 'Ledger',
-  stack: 'Live Stack',
   registry: 'Registry',
-  counterexamples: 'Counterexamples',
+  stack: 'Stack',
 };
 
+const ICONS: Record<Page, ReactElement> = {
+  home: <HomeIcon size={14} />,
+  verify: <ShieldCheck size={14} />,
+  counterexamples: <FlaskConical size={14} />,
+  drift: <GitCompareArrows size={14} />,
+  census: <Database size={14} />,
+  ledger: <ScrollText size={14} />,
+  registry: <BookOpen size={14} />,
+  stack: <Activity size={14} />,
+};
+
+interface Route {
+  page: Page;
+  /** path segments after the page name */
+  params: string[];
+}
+
 /**
- * Deep-link routing (audit C4/expansion §4): two-segment hash routes.
- *   #receipt/:id   → Verify, receipt permalink open
- *   #ledger/:seq   → Ledger, that entry expanded
+ * Hash routing with parameters, so every row in the app is a shareable URL:
+ *   #home … #stack                  the pages
+ *   #receipt/DET-4-ab12cd34         a determination, recomputed live
+ *   #ledger/4                       one ledger entry, expanded
+ *   #verify/<ruleId>                the form, with that rule version selected (a DET- id opens that receipt)
+ *   #sweep/<ruleId>                 the counterexample log for one version
+ *   #drift/<to> · #drift/<from>/<to> a drift finding
+ *   #census/<processor>/<circuit>   a circuit
  */
-function parseHash(): { page: Page; param: string | null } {
-  const [seg0, seg1] = location.hash.replace('#', '').split('/');
-  if (seg0 === 'receipt') return { page: 'verify', param: seg1 ?? null };
-  if (seg0 === 'ledger') return { page: 'ledger', param: seg1 ?? null };
-  const p = (seg0 || 'home') as Page;
-  return { page: p in PAGES ? p : 'home', param: null };
+function parseHash(): Route {
+  const segments = location.hash.replace(/^#/, '').split('/').filter(Boolean);
+  const first = segments[0];
+  if (first === 'receipt') return { page: 'verify', params: segments.slice(1) };
+  if (first === 'sweep') return { page: 'counterexamples', params: segments.slice(1) };
+  const p = (first || 'home') as Page;
+  return p in PAGES ? { page: p, params: segments.slice(1) } : { page: 'home', params: [] };
 }
 
 export default function App() {
-  const [{ page, param }, setRoute] = useState(parseHash);
+  const [route, setRoute] = useState<Route>(parseHash);
   const [h, setH] = useState<Health | null>(null);
-
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [page, param]);
+  const { page, params } = route;
 
   useEffect(() => {
     const onHash = () => setRoute(parseHash());
@@ -59,18 +83,24 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
 
-  const refresh = () => api<Health>('/api/health').then(setH).catch(() => setH({ ok: false }));
   useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [page, params.join('/')]);
+
+  useEffect(() => {
+    const refresh = () => api<Health>('/api/health').then(setH).catch(() => setH({ ok: false }));
     refresh();
     const t = setInterval(refresh, 20_000);
     return () => clearInterval(t);
   }, []);
 
-  const go = (p: Page, nextParam?: string) => {
-    location.hash = nextParam ? `#${p}/${nextParam}` : `#${p}`;
-    setRoute({ page: p, param: nextParam ?? null });
+  const go = (p: Page, ...rest: string[]) => {
+    location.hash = [p, ...rest].join('/');
   };
 
+  const rules = h?.rules ?? [];
+  const published = h?.registry;
+  const live = rules.filter((r) => r.circuit.status === 'live').length;
   const stale = !h?.ok && h?.stale !== undefined;
 
   return (
@@ -84,37 +114,43 @@ export default function App() {
             <span className="whitespace-nowrap font-display text-lg font-bold tracking-tight">
               Determination<span className="text-aurora">.</span>
             </span>
-            <span className="hidden whitespace-nowrap text-[11px] text-muted xl:inline">the rule is hardware</span>
+            <span className="hidden whitespace-nowrap text-[11px] text-muted 2xl:inline">the rule is hardware</span>
           </button>
 
-          <nav className="ml-auto flex flex-nowrap items-center gap-1">
-            {(Object.entries(PAGES) as [Page, string][]).map(([p, label]) => (
-              <NavBtn key={p} active={page === p} onClick={() => go(p)} label={label} />
+          <nav className="ml-auto flex flex-nowrap items-center gap-1" aria-label="Pages">
+            {(Object.keys(PAGES) as Page[]).map((p) => (
+              <NavBtn key={p} active={page === p} onClick={() => go(p)} label={PAGES[p]} icon={ICONS[p]} />
             ))}
-            {h?.ok && (
-              <span className="ml-2 hidden shrink-0 whitespace-nowrap rounded-full border border-edge bg-surface px-2.5 py-1 text-[10px] text-muted xl:inline">
-                X Layer <b className="text-slate-200">{h.chainId}</b> · block{' '}
-                <b className="text-slate-200">{Number(h.block?.number ?? 0).toLocaleString()}</b> ·{' '}
-                <span className={h.ledger?.intact ? 'text-ok' : 'text-danger'}>
-                  ledger {h.ledger?.intact ? 'intact' : 'BROKEN'}
-                </span>
-              </span>
-            )}
-            {h?.processor?.drift.changed && (
-              <span className="ml-1 hidden rounded-full border border-amber/40 bg-amber/15 px-2.5 py-1 text-[10px] font-bold text-amber xl:inline">
-                IMPL DRIFT
-              </span>
-            )}
-            <a
-              className="ml-1 flex h-8 w-8 items-center justify-center rounded-lg border border-edge text-muted hover:text-ink"
-              href="https://github.com/0xv3nm09/determination"
-              target="_blank"
-              rel="noreferrer"
-              title="source"
-            >
-              <Github size={14} />
-            </a>
           </nav>
+
+          {h?.processor?.drift.changed && (
+            <span className="ml-1 hidden shrink-0 whitespace-nowrap rounded-full border border-amber/40 bg-amber/15 px-2.5 py-1 text-[10px] font-bold text-amber 2xl:inline">
+              IMPL DRIFT
+            </span>
+          )}
+          {h?.ok && (
+            <span className="ml-1 hidden shrink-0 whitespace-nowrap rounded-full border border-edge bg-surface px-2.5 py-1 text-[10px] text-muted 2xl:inline">
+              X Layer <b className="text-slate-200">{h.chainId}</b> ·{' '}
+              {live > 0 ? (
+                <span className="text-ok">{live} circuit{live === 1 ? '' : 's'} live</span>
+              ) : (
+                <span>no circuit on mainnet yet</span>
+              )}{' '}
+              ·{' '}
+              <span className={h.ledger?.intact ? 'text-ok' : 'text-danger'}>
+                ledger {h.ledger?.intact ? 'intact' : 'BROKEN'}
+              </span>
+            </span>
+          )}
+          <a
+            className="ml-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-edge text-muted hover:text-ink"
+            href="https://github.com/0xv3nm09/determination"
+            target="_blank"
+            rel="noreferrer"
+            title="source"
+          >
+            <Github size={14} />
+          </a>
         </div>
       </header>
 
@@ -127,40 +163,46 @@ export default function App() {
 
       <main className="mx-auto max-w-7xl px-4 py-6">
         {page === 'home' && <Home health={h} go={go} />}
-        {page === 'verify' && <Verify initialReceipt={param} />}
-        {page === 'census' && <Census />}
-        {page === 'ledger' && <Ledger focusSeq={param} />}
+        {page === 'verify' && <Verify key={params[0] ?? 'form'} initialRuleId={params[0] ?? null} rules={rules} />}
+        {page === 'counterexamples' && <Counterexamples key={params[0] ?? PUBLISHED_RULE_ID} initialRuleId={params[0] ?? null} rules={rules} go={go} />}
+        {page === 'drift' && (
+          <Drift
+            key={params.join('/')}
+            initialFrom={params.length >= 2 ? params[0] : null}
+            initialTo={params.length >= 2 ? params[1] : (params[0] ?? null)}
+            rules={rules}
+            go={go}
+          />
+        )}
+        {page === 'census' && <Census key={params.join('/')} initialProcessor={params[0] ?? null} initialCircuitId={params[1] ? Number(params[1]) : null} />}
+        {page === 'ledger' && <Ledger key={params[0] ?? 'ledger'} focusSeq={params[0] ?? null} health={h} />}
         {page === 'stack' && <StackPage health={h} />}
-        {page === 'registry' && <Registry health={h} />}
-        {page === 'counterexamples' && <Counterexamples />}
+        {page === 'registry' && <Registry rules={rules} health={h} go={go} />}
       </main>
 
       <footer className="border-t border-edge py-6 text-center text-[11px] text-muted">
-        Determination · {h?.registry ? `${h.registry.gateCount} NAND gates · ${h.registry.byteLength} bytes` : '—'} ·
-        read-only on X Layer · nothing here is signed, nothing is spent
+        Determination ·{' '}
+        {published
+          ? `${published.ruleId}: ${published.gateCount} NAND gates · ${published.byteLength} bytes · ${published.circuit.status === 'live' ? 'live on X Layer' : 'compiled, tape-out pending'}`
+          : '—'}{' '}
+        · this server never signs and never spends
       </footer>
     </div>
   );
 }
 
-function NavBtn({ active, onClick, label }: { active: boolean; onClick: () => void; label: string }) {
-  const icons: Record<string, ReactElement> = {
-    Home: <HomeIcon size={14} />,
-    Verify: <ShieldCheck size={14} />,
-    Census: <Database size={14} />,
-    Ledger: <ScrollText size={14} />,
-    'Live Stack': <Activity size={14} />,
-    Registry: <BookOpen size={14} />,
-    Counterexamples: <FlaskConical size={14} />,
-  };
+
+function NavBtn({ active, onClick, label, icon }: { active: boolean; onClick: () => void; label: string; icon: ReactElement }) {
   return (
     <button
       onClick={onClick}
-      className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors ${
+      title={label}
+      aria-current={active ? 'page' : undefined}
+      className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-colors lg:px-3 ${
         active ? 'bg-edge/40 text-accent-bright border border-edge' : 'text-muted hover:text-ink border border-transparent'
       }`}
     >
-      {icons[label]}
+      {icon}
       <span className="hidden lg:inline">{label}</span>
     </button>
   );

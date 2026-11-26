@@ -18,7 +18,7 @@ import { keccak256, toBytes } from 'viem';
 import { FACTORY, ORDERGUARD, client } from '../chain/client.js';
 import { beaconAbi, factoryAbi, processorAbi } from '../chain/abi.js';
 import { readGates } from '../verify/gates-artifact.js';
-import { PUBLISHED_RULE_ID, listRules, publishedRule, registryIntegrity, type CompiledRule } from '../registry/rules.js';
+import { PUBLISHED_RULE_ID, UnknownRuleError, getRule, listRules, publishedRule, registryIntegrity, type CompiledRule } from '../registry/rules.js';
 import { ensureNetlistVerified, fr02State } from '../registry/fr02.js';
 import { append, entries, verifyChain } from './ledger.js';
 import { anchorStatus, type AnchorStatus } from './anchor.js';
@@ -31,6 +31,8 @@ import {
 } from './verify.js';
 import { latestSweep, legsLabel, listSweeps, runSweep, sweepById, sweepCsv, sweepRows, type RowStatus } from './sweep.js';
 import { computeDrift, driftCsv } from './drift.js';
+import { buildTapeoutPlan, planToJSON } from '../tapeout/plan.js';
+import { readRehearsal } from '../tapeout/evidence.js';
 import { scanProcessor } from './census.js';
 import { db } from './db.js';
 
@@ -200,7 +202,56 @@ async function computeHealth(anchor: Promise<AnchorStatus>) {
     sweep: latestSweep(PUBLISHED_RULE_ID),
     gates: readGates(),
     anchor: await anchor,
+    rehearsal: readRehearsal(),
   };
+}
+
+
+type PlanQuote = { key: string; at: number; value: Promise<unknown>; refreshing: boolean };
+let planCache: PlanQuote | null = null;
+const PLAN_TTL = 60_000;
+
+async function buildQuote(rule: CompiledRule): Promise<unknown> {
+  try {
+    return planToJSON(await buildTapeoutPlan(rule, client, ORDERGUARD));
+  } catch (e) {
+    // a quote that could not be read is reported as exactly that — never invented
+    return { error: (e as Error).message.slice(0, 200) };
+  }
+}
+
+/**
+ * The unsigned tape-out plan for a rule, quoted from X Layer mainnet.
+ *
+ * A cold quote has to read the chain, which takes a few seconds; a warm one is
+ * instant. So an expired quote is still served at once while a fresh one is
+ * read in the background — it is at most a minute old, and it carries the
+ * block it was read at. `npm start` warms the published rule's quote.
+ */
+async function tapeoutPlanQuote(rule: CompiledRule): Promise<unknown> {
+  const key = rule.ruleId;
+  const hit = planCache?.key === key ? planCache : null;
+  if (hit) {
+    if (!hit.refreshing && Date.now() - hit.at > PLAN_TTL) {
+      hit.refreshing = true;
+      buildQuote(rule).then((value) => {
+        planCache = { key, at: Date.now(), value: Promise.resolve(value), refreshing: false };
+      });
+    }
+    return hit.value;
+  }
+  const value = buildQuote(rule);
+  planCache = { key, at: Date.now(), value, refreshing: false };
+  return value;
+}
+
+/** Called at start-up so the first visitor does not wait on the chain. */
+export function warmPlanQuote(): void {
+  void buildQuote(publishedRule()).then((value) => {
+    const key = PUBLISHED_RULE_ID;
+    // do not clobber a quote a visitor already asked for
+    if (planCache?.key !== key) planCache = { key, at: Date.now(), value: Promise.resolve(value), refreshing: false };
+  });
 }
 
 async function health() {
@@ -326,7 +377,8 @@ export async function buildApp(): Promise<FastifyInstance> {
       sweepId = listSweeps(ruleId)[0]?.sweepId;
     }
     const summary = sweepId !== undefined ? sweepById(sweepId) : null;
-    const status = q.status as RowStatus | 'disagreement' | undefined;
+    // 'all' (and no filter) means no status condition — it is not a status
+    const status = q.status && q.status !== 'all' ? (q.status as RowStatus | 'disagreement') : undefined;
     return {
       latest: summary ? { ...summary, legsLabel: legsLabel(summary) } : null,
       rows: summary ? sweepRows(summary.sweepId, { limit: Math.min(Number(q.limit ?? 500) || 500, 2000), status }) : [],
@@ -420,6 +472,21 @@ export async function buildApp(): Promise<FastifyInstance> {
     } catch (e) {
       return reply.code(502).send({ error: (e as Error).message.slice(0, 200) });
     }
+  });
+
+  // ---------- the unsigned tape-out plan, quoted live (FR-13) ----------
+  app.get('/api/tapeout/plan', async (req, reply) => {
+    const q = req.query as { ruleId?: string };
+    let rule: CompiledRule;
+    try {
+      rule = getRule(q.ruleId ?? PUBLISHED_RULE_ID);
+    } catch (e) {
+      return reply.code(400).send({ error: (e as Error).message });
+    }
+    if (rule.circuit.status === 'live') {
+      return { live: true as const, ruleId: rule.ruleId, circuit: rule.circuit };
+    }
+    return tapeoutPlanQuote(rule);
   });
 
   // ---------- static web ----------

@@ -1,1 +1,0 @@
-{"root":["./src/app.tsx","./src/main.tsx","./src/components/census.tsx","./src/components/counterexamples.tsx","./src/components/home.tsx","./src/components/ledger.tsx","./src/components/registry.tsx","./src/components/stack.tsx","./src/components/statuspill.tsx","./src/components/verify.tsx","./src/lib/netlist.ts","./src/lib/types.ts","./vite.config.ts"],"version":"5.9.3"}
