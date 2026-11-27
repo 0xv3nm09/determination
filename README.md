@@ -45,6 +45,27 @@ Both versions are in the registry as compiled circuits, and the Drift page lists
 
 A rehearsal is strong evidence that a flow works. It is not a circuit on X Layer mainnet, and nothing in the app says otherwise.
 
+## For judges — run it in 60 seconds
+
+```bash
+npm install && npm run seed && npm run build:web && npm start   # http://127.0.0.1:19600
+```
+
+No wallet, no keys, no credentials, no sign-in. `npm run seed` is the important one: without it you
+open an empty ledger and an empty census; with it every page is populated before you click anything.
+
+Then, in order, the three things worth seeing:
+
+1. **`#drift`** — compare *the published cut-offs alone* against *the main entry*. 568 profiles
+   against 71, and the 497 the difference decides. Every one listed, exportable.
+2. **`#verify`** — run PMT 24 with no flags, then toggle the government-employee pin. Expand the gate
+   trace and watch the gate that reads an unsourced pin flip the output.
+3. **`#receipt/<id>`** — copy the `eth_call` and run it yourself against any X Layer node. `eval()` is
+   a free read; you need nothing from us.
+
+Want the proof rather than the product? `npm test` (179 tests, no network) and `npm run gates` (six
+gates, live against X Layer mainnet, about two minutes).
+
 ## The registry — rules as data
 
 One family (BISP Kafaalat), six versions. To add one, add an entry in `src/registry/rules.ts`.
@@ -164,6 +185,46 @@ evidence/       gates.json, rehearsal runs, the unsigned tape-out plan
 web/            React + Vite + Tailwind — eight pages
 ```
 
+## X Layer TapeOut Accelerate rules compliance (judge checklist)
+
+- **Uses TapeOut circuits, contracts or onchain data on X Layer** — read-only and continuously, with
+  addresses disclosed: factory `isCPU` / `cpuCount` / `cpuAt` / `isSealed`; processor `nextId` /
+  `circuitInfo` / `netlist` / `eval`; circuit-beacon `implementation()` for drift. Verified live by
+  six gates that record the block hash they read at ([`docs/EVIDENCE.md`](docs/EVIDENCE.md),
+  [`docs/TAPEOUT.md`](docs/TAPEOUT.md)).
+- **Meaningful use, not decorative** — the local engine is proven byte-identical to the chain's own
+  `eval()` across 25 combinational circuits on OrderGuard, every swept vector, round-trips byte-exact;
+  and a whole input space has been evaluated at a single pinned block. `eval()` being a free read is
+  the project's entire technical foundation.
+- **Addresses provided** — mainnet addresses in [`docs/TAPEOUT.md`](docs/TAPEOUT.md). Circuit status is
+  reported honestly on `#stack`: every version is `compiled` with frozen bytes and a published
+  SHA-256, with the full publish flow rehearsed against the real contracts on a fork, until a tape-out
+  is actually executed.
+- **Functional demo** — the repo run steps above; the app works offline with zero credentials and
+  labels any unverified result rather than presenting it as verified.
+- **Open source + licence** — MIT at the repo root; third-party licences in
+  [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).
+- **Video (≤3 min)** — built around the 497-profile finding, with the reproducing `eth_call` run on
+  camera.
+- **New work during the event** — the whole project. Commit history is the record.
+- **Scope stated, not implied** — what this does not establish is on the first page of this README and
+  in [`SYSTEM_CARD.md`](SYSTEM_CARD.md): the PMT formula is unpublished, three of the rule's criteria
+  are unsourced, and a published relaxation is not modelled.
+
+## Documentation map
+
+| Document | What it covers |
+|---|---|
+| [`SYSTEM_CARD.md`](SYSTEM_CARD.md) | What the system decides, what it can never do, how that is enforced, and what it does not establish |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Zones, the decision path, module boundaries, the refusal contract, swap seams |
+| [`docs/EVIDENCE.md`](docs/EVIDENCE.md) | Every claim mapped to the command that re-establishes it, and where each number comes from |
+| [`docs/RESULTS.md`](docs/RESULTS.md) | The eight findings, each badged by how far it is established |
+| [`docs/TAPEOUT.md`](docs/TAPEOUT.md) | What this uses from TapeOut and X Layer, the ABI as verified, the netlist format, fees read from the chain |
+| [`docs/DIAGRAMS.md`](docs/DIAGRAMS.md) | Mermaid diagrams, each naming the module that owns it |
+| [`docs/FEEDBACK.md`](docs/FEEDBACK.md) | Build retrospective — nine items, badged and graded, with what would have helped |
+| [`docs/DEPLOY.md`](docs/DEPLOY.md) | Four ways to run it, and the optional publish-to-mainnet path |
+| [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) | Dependencies and their licences |
+
 ## Not built
 
 - **A second rule (BISP Taleemi Wazaif).** The publication was checked and is clear enough to encode honestly — the [programme page](https://bisp.gov.pk/Detail/YzNlY2Q2ZGYtNjIwZS00MjNiLWFhMmEtZGM5NWNkMjZhMjQ3) states the Kafaalat-beneficiary link, the age bands (4–12 primary, 8–18 secondary, 13–22 higher secondary), school admission, mandatory B-form verification, 70% quarterly attendance from the second quarter, and suspension after three consecutive non-compliant quarters. It has not been built; it is the natural next step once the Kafaalat question above is settled.
@@ -177,3 +238,19 @@ web/            React + Vite + Tailwind — eight pages
 - [viem](https://viem.sh/docs/actions/public/call) · [EIP-1898](https://eips.ethereum.org/EIPS/eip-1898) · [X Layer RPC](https://web3.okx.com/onchainos/dev-docs/xlayer/developer/rpc-endpoints/rpc-endpoints)
 
 Licence: MIT.
+
+## Feedback
+
+Nine numbered items from building on TapeOut — what we hit, what we did, and what would have saved us
+the time — are in [`docs/FEEDBACK.md`](docs/FEEDBACK.md), each badged by how well we established it.
+Three are graded *reported by others* or *observed* on purpose: we did not confirm them ourselves.
+
+The single highest-value one, if only one gets read: **reading a circuit is free, needs no wallet, and
+works on mainnet today.** Several teams in this hackathon built against mocks or lost days to the
+absence of a testnet. One sentence at the top of the TapeOut docs would have changed that.
+
+## License
+
+MIT — see [LICENSE](LICENSE). Third-party licences in
+[`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md). No affiliation with or endorsement by BISP, OKX or
+TapeOut is claimed or implied; their pages are quoted with attribution and linked.
