@@ -25,6 +25,9 @@ export interface RuleView {
   eligibleProfiles: number;
   citation: string | null;
   pins: string;
+  pinNames: string[];
+  /** indices of the pins this version applies that are not found in the publication */
+  unsourcedPins: number[];
   nIn: number;
   nOut: number;
   thresholds: { standard: number; pwd: number };
@@ -223,6 +226,25 @@ export interface VerifyResult {
   ledgerSeq: number;
   receipt: string;
 }
+
+/** The value at every gate of one evaluation — from the run that decides. */
+export interface TraceResult {
+  ruleId: string;
+  label: RuleLabel;
+  packed: string;
+  inputs: { pin: number; name: string; bit: boolean; unsourced: boolean }[];
+  gates: { i: number; op: 'NAND'; a: number; b: number; aVal: boolean; bVal: boolean; out: boolean; outSignal: number }[];
+  output: boolean;
+  decision: 'ELIGIBLE' | 'NOT_ELIGIBLE';
+}
+
+export type RuleVector = {
+  pmt: number;
+  disabledMember: boolean;
+  govtEmployee: boolean;
+  govtEmployeeSpouse: boolean;
+  largeLandholder: boolean;
+};
 
 export interface RecomputeResult {
   row: Record<string, unknown>;

@@ -33,7 +33,7 @@ import { ExecutionRevertedError } from 'viem';
 import { ORDERGUARD, client } from '../chain/client.js';
 import { processorAbi } from '../chain/abi.js';
 import { pinnedRead } from '../chain/pinnedCall.js';
-import { evalCombinational } from '../engine/netlist.js';
+import { evalCombinational, traceCombinational, type NetlistTrace } from '../engine/netlist.js';
 import { PUBLISHED_RULE_ID, UnknownRuleError, getRule, type CompiledRule, type RuleLabel } from '../registry/rules.js';
 import { ensureNetlistVerified, type Fr02State } from '../registry/fr02.js';
 import { packBisp, unpackBisp, type BispVector } from '../rule/pack.js';
@@ -136,6 +136,52 @@ export function validate(input: unknown): BispVector {
     govtEmployee: v.govtEmployee as boolean,
     govtEmployeeSpouse: v.govtEmployeeSpouse as boolean,
     largeLandholder: v.largeLandholder as boolean,
+  };
+}
+
+/** Which rule version a request is for. */
+function resolveRule(input: unknown): CompiledRule {
+  const ruleId = (input as { ruleId?: unknown }).ruleId;
+  try {
+    return getRule(typeof ruleId === 'string' && ruleId ? ruleId : PUBLISHED_RULE_ID);
+  } catch (e) {
+    if (e instanceof UnknownRuleError) throw new ValidationError(e.message);
+    throw e;
+  }
+}
+
+export interface TraceResult {
+  ruleId: string;
+  label: RuleLabel;
+  packed: `0x${string}`;
+  inputs: { pin: number; name: string; bit: boolean; unsourced: boolean }[];
+  gates: NetlistTrace['gates'];
+  output: boolean;
+  decision: Verdict;
+}
+
+/**
+ * The value at every gate for a vector — the same single run that decides
+ * (see traceCombinational). Reads nothing and writes nothing: no chain, no
+ * ledger. A vector the rule would reject is rejected here too.
+ */
+export function traceRule(input: unknown): TraceResult {
+  const v = validate(input);
+  const rule = resolveRule(input);
+  const packed = packBisp(v);
+  const t = traceCombinational(rule.records, rule.nIn, rule.nOut, bitsFromPacked(packed, rule.nIn));
+  if (rule.describe(v) !== t.outputs[0]) {
+    throw new Error(`invariant violated: ${rule.ruleId} netlist disagrees with its description`);
+  }
+  const unsourced = new Set(rule.unsourcedPins);
+  return {
+    ruleId: rule.ruleId,
+    label: rule.label,
+    packed,
+    inputs: t.inputBits.map((bit, pin) => ({ pin, name: rule.pinNames[pin] ?? `pin ${pin}`, bit, unsourced: unsourced.has(pin) })),
+    gates: t.gates,
+    output: t.outputs[0]!,
+    decision: t.outputs[0] ? 'ELIGIBLE' : 'NOT_ELIGIBLE',
   };
 }
 
@@ -264,14 +310,7 @@ function finalize(a: FinalizeInput): DeterminationResult {
 
 export async function determine(input: unknown, opts: { client?: PublicClient } = {}): Promise<DeterminationResult> {
   const v = validate(input);
-  const ruleId = (input as { ruleId?: unknown }).ruleId;
-  let rule: CompiledRule;
-  try {
-    rule = getRule(typeof ruleId === 'string' && ruleId ? ruleId : PUBLISHED_RULE_ID);
-  } catch (e) {
-    if (e instanceof UnknownRuleError) throw new ValidationError(e.message);
-    throw e;
-  }
+  const rule = resolveRule(input);
 
   // 1. Decision — the compiled netlist, locally. Deterministic, pure.
   const { bits: outs, decision, packed } = recompute(rule, v);

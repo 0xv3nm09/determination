@@ -201,6 +201,44 @@ describe('determinations over HTTP', () => {
     expect((await app.inject({ method: 'POST', url: '/api/determinations/DET-999-00000000' })).statusCode).toBe(404);
   });
 
+  it('shows the value at every gate — and writes nothing', async () => {
+    const before = verifyChain().length;
+    const r = json(await app.inject({ method: 'POST', url: '/api/trace', payload: { ...vector, govtEmployee: true } }));
+    expect(r.ruleId).toBe(PUBLISHED);
+    expect(r.decision).toBe('NOT_ELIGIBLE');
+    expect(r.output).toBe(false);
+    expect(r.packed).toBe('0x1801');
+    expect(r.gates).toHaveLength(46);
+    expect(r.inputs.map((i: { name: string }) => i.name)).toEqual([
+      'pmt b0', 'pmt b1', 'pmt b2', 'pmt b3', 'pmt b4', 'pmt b5', 'pmt b6',
+      'disabledMember', 'govtEmployee', 'govtEmployeeSpouse', 'largeLandholder',
+    ]);
+    // the three unsourced pins are marked as such, and only they are
+    expect(r.inputs.filter((i: { unsourced: boolean }) => i.unsourced).map((i: { name: string }) => i.name)).toEqual([
+      'govtEmployee', 'govtEmployeeSpouse', 'largeLandholder',
+    ]);
+    // the government-employee pin is signal 10, and some gate read it as 1
+    expect(r.inputs[8].bit).toBe(true);
+    expect(r.gates.some((g: { a: number; b: number; aVal: boolean; bVal: boolean }) => (g.a === 10 && g.aVal) || (g.b === 10 && g.bVal))).toBe(true);
+    expect(r.gates.every((g: { aVal: boolean; bVal: boolean; out: boolean }) => g.out === !(g.aVal && g.bVal))).toBe(true);
+    // no chain access, no ledger entry
+    expect(pinnedRead).not.toHaveBeenCalled();
+    expect(verifyChain().length).toBe(before);
+  });
+
+  it('traces the comparison version without marking any pin unsourced', async () => {
+    const r = json(await app.inject({ method: 'POST', url: '/api/trace', payload: { ...vector, govtEmployee: true, ruleId: 'BISP-KAFAALAT-V2-CUTONLY' } }));
+    expect(r.decision).toBe('ELIGIBLE'); // the same profile, eligible once the exclusions are off
+    expect(r.gates).toHaveLength(37);
+    expect(r.inputs.every((i: { unsourced: boolean }) => i.unsourced === false)).toBe(true);
+  });
+
+  it('rejects for the trace what it rejects for a determination', async () => {
+    expect((await app.inject({ method: 'POST', url: '/api/trace', payload: { ...vector, pmt: 101 } })).statusCode).toBe(400);
+    expect((await app.inject({ method: 'POST', url: '/api/trace', payload: { ...vector, ruleId: 'NOPE' } })).statusCode).toBe(400);
+    expect((await app.inject({ method: 'POST', url: '/api/trace', payload: {} })).statusCode).toBe(400);
+  });
+
   it('is rate limited — the evidence ledger cannot be flooded', async () => {
     // five were allowed per minute in this file; earlier tests used some already
     const codes: number[] = [];

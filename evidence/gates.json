@@ -6,7 +6,7 @@
     "counts": {
       "files": 1
     },
-    "ts": 1795691356380
+    "ts": 1795759816348
   },
   "bisp": {
     "gate": "bisp",
@@ -18,54 +18,54 @@
       "gates": 46,
       "bytes": 322
     },
-    "ts": 1795691356633
+    "ts": 1795759816593
   },
   "day1": {
     "gate": "day1",
     "status": "PASS",
     "detail": "chain 196 · factory ABI · OrderGuard registered · negative control false",
-    "block": "0x075af2a1eca9357bcedc20659577119632a7317eef047f1c83f68bca5f796894",
+    "block": "0xc1e4526a2b2f68ed1fdce1e508273bc0d4ae0a936c4c0780b6015dc982d63bbd",
     "counts": {
       "cpuCount": "455",
       "chainId": 196
     },
-    "ts": 1795691347477
+    "ts": 1795759807814
   },
   "day2": {
     "gate": "day2",
     "status": "PASS",
     "detail": "ABI decode · eval() truth table 4/4 · EIP-1898 pinning · \"no circuit\" revert",
-    "block": "0xd083e5d88c86e15f94ddf7fbd798c6b91ff237126a9b7b46c78f1e6f126c5e15",
+    "block": "0xd96ecb149a4820348fffe5f297a5ad35a530debb94f4627ae44ec67018fe1d17",
     "counts": {
       "nextId": "30"
     },
-    "ts": 1795691356112
+    "ts": 1795759816091
   },
   "differential": {
     "gate": "differential",
     "status": "PASS",
     "detail": "decoder + evaluator + encoder: 25 combinational circuits match eval() on every swept vector; round-trips byte-exact",
-    "block": "0x0a1b3f0f8f946755e6a78261402d460bbd1639e8b0915f924cd3d662a96e5f79",
+    "block": "0xe28b0e2385b00c6dd620b624ff4be19bfe39ac59a7e915a8e229cda7c3cff38a",
     "counts": {
       "circuitsPass": 25,
       "circuitsRtOnly": 4,
       "circuitsFail": 0
     },
-    "ts": 1795691571060
+    "ts": 1795760022365
   },
   "chain-sweep": {
     "gate": "chain-sweep",
     "status": "PASS",
     "detail": "on-chain sweep machinery on mainnet: all 256 input vectors of OrderGuard #10 (8-in) evaluated by eval() at one pinned block, every answer equal to the local engine",
-    "block": "0x78037817440facbd0717c29022fbdbe73a6786c8cd7b0f15271a3ff594ac88f5",
+    "block": "0xbc0148644383b248b90e1cd61d3fbe1532812cde0b5b3d835afe626314f14e63",
     "counts": {
       "circuitId": 10,
       "nIn": 8,
       "vectors": 256,
       "answered": 256,
       "attempts": 256,
-      "seconds": 8.1
+      "seconds": 9.6
     },
-    "ts": 1795712455700
+    "ts": 1795760057337
   }
 }

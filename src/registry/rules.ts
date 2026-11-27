@@ -44,6 +44,18 @@ export const CUT_ONLY_RULE_ID = 'BISP-KAFAALAT-V2-CUTONLY';
 export const PINS =
   'pmt[0..6] lsb-first | disabledMember(7) | govtEmployee(8) | govtEmployeeSpouse(9) | largeLandholder(10)';
 
+/** Pin i's name, in bit order. */
+export const PIN_NAMES = [
+  'pmt b0', 'pmt b1', 'pmt b2', 'pmt b3', 'pmt b4', 'pmt b5', 'pmt b6',
+  'disabledMember',
+  'govtEmployee',
+  'govtEmployeeSpouse',
+  'largeLandholder',
+] as const;
+
+/** Pins whose meaning is not found in BISP's publication (see src/description/bisp.ts). */
+export const UNSOURCED_PINS = [8, 9, 10] as const;
+
 export type RuleLabel = 'PUBLISHED' | 'HYPOTHETICAL';
 
 export interface RuleVersion {
@@ -165,6 +177,9 @@ export interface CompiledRule {
   nIn: number;
   nOut: number;
   pins: string;
+  pinNames: readonly string[];
+  /** indices of pins this version applies that are not found in the publication */
+  unsourcedPins: readonly number[];
   circuit: {
     status: 'compiled' | 'live';
     processor: string | null;
@@ -237,6 +252,7 @@ export function loadLiveCircuits(): Map<string, LiveCircuitRecord> {
 }
 
 const compiledCache = new Map<string, CompiledRule>();
+const exclusionsOf = (version: RuleVersion): Readonly<Exclusions> => version.exclusions;
 
 function compile(version: RuleVersion): CompiledRule {
   const hit = compiledCache.get(version.ruleId);
@@ -260,6 +276,11 @@ function compile(version: RuleVersion): CompiledRule {
     nIn: BISP_NIN,
     nOut: BISP_NOUT,
     pins: PINS,
+    pinNames: PIN_NAMES,
+    unsourcedPins: UNSOURCED_PINS.filter((pin) => {
+      const flag = pin === 8 ? exclusionsOf(version).govtEmployee : pin === 9 ? exclusionsOf(version).govtEmployeeSpouse : exclusionsOf(version).largeLandholder;
+      return flag;
+    }),
     circuit: { status: 'compiled', processor: null, circuitId: null, record: null, problem: null },
     describe: published
       ? rulePublished

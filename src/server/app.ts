@@ -28,6 +28,7 @@ import {
   determine,
   recentDeterminations,
   reverify,
+  traceRule,
 } from './verify.js';
 import { latestSweep, legsLabel, listSweeps, runSweep, sweepById, sweepCsv, sweepRows, type RowStatus } from './sweep.js';
 import { computeDrift, driftCsv } from './drift.js';
@@ -148,6 +149,8 @@ export function ruleView(rule: CompiledRule) {
     eligibleProfiles: rule.eligibleProfiles,
     citation: rule.version.citation,
     pins: rule.pins,
+    pinNames: [...rule.pinNames],
+    unsourcedPins: [...rule.unsourcedPins],
     exclusions: { ...rule.version.exclusions },
     nIn: rule.nIn,
     nOut: rule.nOut,
@@ -304,6 +307,17 @@ export async function buildApp(): Promise<FastifyInstance> {
     } catch (e) {
       if (e instanceof ValidationError) return reply.code(400).send({ error: e.message });
       if (e instanceof CorroborationUnavailableError) return reply.code(503).send({ error: e.message });
+      return reply.code(502).send({ error: (e as Error).message.slice(0, 300) });
+    }
+  });
+
+  /** The value at every gate for a vector. Pure: no chain access, no ledger write. */
+  app.post('/api/trace', async (req, reply) => {
+    if (rateLimited(`trace:${req.ip}`, 240)) return reply.code(429).send({ error: 'rate limit' });
+    try {
+      return traceRule(req.body);
+    } catch (e) {
+      if (e instanceof ValidationError) return reply.code(400).send({ error: e.message });
       return reply.code(502).send({ error: (e as Error).message.slice(0, 300) });
     }
   });

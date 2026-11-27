@@ -128,8 +128,8 @@ export function encodeNetlist(records: NetlistRecord[]): `0x${string}` {
  *
  * LATCH/REF: this evaluator handles combinational circuits only (the BISP
  * rule is pure Boolean). A netlist containing latches is still decodable
- * here but evalCombinational refuses to run it — step() semantics are out of
- * scope, matching the workbook's fallback (C-06).
+ * here but evalCombinational refuses to run it — step() semantics are out
+ * of scope, matching the workbook's fallback (C-06).
  */
 export function evalCombinational(
   records: NetlistRecord[],
@@ -137,6 +137,15 @@ export function evalCombinational(
   nOut: number,
   inputBits: boolean[],
 ): boolean[] {
+  return pickOutputs(runCombinational(records, nIn, inputBits), records.length, nIn, nOut);
+}
+
+/**
+ * Run the netlist and return the value of every signal: index 0 and 1 the
+ * constants, 2..2+nIn-1 the inputs, then each gate's output in order. Each
+ * signal is written exactly once, so the array holds every intermediate value.
+ */
+export function runCombinational(records: NetlistRecord[], nIn: number, inputBits: boolean[]): boolean[] {
   if (inputBits.length !== nIn) {
     throw new NetlistError(`expected ${nIn} input bits, got ${inputBits.length}`);
   }
@@ -160,8 +169,11 @@ export function evalCombinational(
     }
     signals[out] = !(a && b);
   });
+  return signals;
+}
 
-  const total = 2 + nIn + records.length;
+function pickOutputs(signals: boolean[], gateCount: number, nIn: number, nOut: number): boolean[] {
+  const total = 2 + nIn + gateCount;
   const outs: boolean[] = [];
   for (let k = 0; k < nOut; k++) {
     const s = signals[total - nOut + k];
@@ -169,6 +181,49 @@ export function evalCombinational(
     outs.push(s);
   }
   return outs;
+}
+
+export interface GateValue {
+  /** gate index, in netlist order */
+  i: number;
+  op: 'NAND';
+  /** input signal indices */
+  a: number;
+  b: number;
+  aVal: boolean;
+  bVal: boolean;
+  out: boolean;
+  /** output signal index: 2 + nIn + i */
+  outSignal: number;
+}
+
+export interface NetlistTrace {
+  inputBits: boolean[];
+  /** every signal's value, by index */
+  signals: boolean[];
+  gates: GateValue[];
+  outputs: boolean[];
+}
+
+/**
+ * The value at every gate of an evaluation. This is not a second evaluator:
+ * it runs the netlist once with `runCombinational` — the function behind
+ * `evalCombinational`, the one the differential gate tests against the chain
+ * — and reads each gate's inputs and output out of that single run.
+ */
+export function traceCombinational(
+  records: NetlistRecord[],
+  nIn: number,
+  nOut: number,
+  inputBits: boolean[],
+): NetlistTrace {
+  const signals = runCombinational(records, nIn, inputBits);
+  const gates: GateValue[] = records.map((r, i) => {
+    if (r.op !== 0) throw new NetlistError('non-NAND record in combinational eval');
+    const outSignal = 2 + nIn + i;
+    return { i, op: 'NAND', a: r.a, b: r.b, aVal: signals[r.a]!, bVal: signals[r.b]!, out: signals[outSignal]!, outSignal };
+  });
+  return { inputBits, signals, gates, outputs: pickOutputs(signals, records.length, nIn, nOut) };
 }
 
 /** Pack/eval helper: bits in, bits out, over 0x-prefixed bytes. */

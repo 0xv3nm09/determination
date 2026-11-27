@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { Download, FlaskConical, Loader2, Play, ShieldAlert, ShieldCheck } from 'lucide-react';
 import type { Page } from '../App';
 import { PUBLISHED_RULE_ID, api, fmt, ruleOptionLabel, type CounterexampleRow, type RuleView, type SweepSummary } from '../lib/types';
 import { CopyBtn } from './CopyBtn';
 import { RuleLabelPill, RowStatusPill } from './StatusPill';
 import { SourcingNotice } from './SourcingNotice';
+import { GateTrace } from './GateTrace';
 
 type Filter = 'disagreement' | 'chain_unavailable' | 'all';
 
@@ -30,6 +31,7 @@ export function Counterexamples({ initialRuleId, rules, go }: { initialRuleId: s
   const [busy, setBusy] = useState<'local' | 'chain' | null>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
+  const [traced, setTraced] = useState<number | null>(null);
 
   const rule = rules.find((r) => r.ruleId === ruleId);
   const live = rule?.circuit.status === 'live';
@@ -206,7 +208,8 @@ export function Counterexamples({ initialRuleId, rules, go }: { initialRuleId: s
                 </thead>
                 <tbody className="font-mono">
                   {rows.map((r) => (
-                    <tr key={r.id} className="border-t border-edge/50 hover:bg-accent/5">
+                    <Fragment key={r.id}>
+                    <tr className={`border-t border-edge/50 hover:bg-accent/5 ${traced === r.id ? 'bg-accent/5' : ''}`}>
                       <td className="px-4 py-1.5">{r.pmt}</td>
                       <td className="px-4 py-1.5">{r.disabledMember ? 'yes' : 'no'}</td>
                       <td className="px-4 py-1.5">{excludedAs(r)}</td>
@@ -219,9 +222,32 @@ export function Counterexamples({ initialRuleId, rules, go }: { initialRuleId: s
                         {r.chainOut === null ? <span className="text-slate-500">—</span> : <span className={r.chainOut ? 'text-ok' : 'text-danger'}>{r.chainOut ? 'ELIGIBLE' : 'NOT ELIGIBLE'}</span>}
                       </td>
                       <td className="px-4 py-1.5">
-                        <RowStatusPill status={r.status} />
+                        <div className="flex items-center gap-1.5">
+                          <RowStatusPill status={r.status} />
+                          <button
+                            className="rounded border border-edge px-1.5 py-0.5 text-[10px] text-muted transition-colors hover:border-accent/50 hover:text-accent"
+                            onClick={() => setTraced(traced === r.id ? null : r.id)}
+                            aria-expanded={traced === r.id}
+                            title="Show the value at every gate for this vector"
+                          >
+                            trace
+                          </button>
+                        </div>
                       </td>
                     </tr>
+                    {traced === r.id && (
+                      <tr className="border-t border-edge/50">
+                        <td colSpan={8} className="bg-raised/40 px-4 py-3">
+                          <GateTrace
+                            key={`${ruleId}-${r.id}`}
+                            ruleId={ruleId}
+                            vector={{ pmt: r.pmt, disabledMember: !!r.disabledMember, govtEmployee: !!r.govtEmployee, govtEmployeeSpouse: !!r.govtEmployeeSpouse, largeLandholder: !!r.largeLandholder }}
+                            maxH={260}
+                          />
+                        </td>
+                      </tr>
+                    )}
+                    </Fragment>
                   ))}
                 </tbody>
               </table>

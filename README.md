@@ -79,6 +79,10 @@ The app never claims more than it has.
 
 Every valid vector is evaluated by the compiled netlist and by the independent description — and, once live, by the circuit itself on X Layer, all 1,616 at **one pinned block hash**. A sweep without the third leg is labelled `2-of-3 · circuit not live`; it never borrows the authority of a third. Disagreements are distinguished: `netlist_vs_description`, `chain_vs_netlist`, `chain_unavailable` (RPC weather, not evidence). The full log exports as CSV.
 
+## Gate-level trace
+
+Any determination, and any row of the sweep, can be expanded to the value at every one of its NAND gates — `g37  NAND(s10=1, s10=1) → s50   1 1 → 0`. The values are read from the single run that produces the decision, not from a second evaluator. Pins that are not found in the publication are marked, and the first gate that reads one is pointed out, so it is visible exactly where an unsourced condition changes the outcome.
+
 ## Policy drift — who moves when the cut-off moves
 
 Because the input space can be enumerated, the exact set of profiles that gain or lose eligibility between any two versions is computed, not estimated. Each moved profile carries the bytes that show it. A finding can be pinned to the ledger.
@@ -108,7 +112,7 @@ The server picks the circuit up from that file and turns on FR-02, FR-04 and the
 
 ```bash
 npm install
-npm test                # 170 tests, no network
+npm test                # 178 tests, no network
 npm run gates           # the six mainnet gates; writes evidence/gates.json (~5 min)
 npm run build:web       # the UI
 npm run seed            # cold start: a sweep per version + 12 pinned determinations + the census
@@ -133,7 +137,7 @@ Nothing real is touched: the rehearsal refuses any node that is not a local anvi
 | Route | What it is |
 |---|---|
 | `#home` | the claim → proof → where-to-check table |
-| `#verify` · `#receipt/DET-n-hash` | a determination and its permalink, recomputed live on open |
+| `#verify` · `#receipt/DET-n-hash` | a determination and its permalink, recomputed live on open; expandable to every gate's value |
 | `#counterexamples` · `#sweep/<ruleId>` | the exhaustive sweep and its evidence |
 | `#drift/<from>/<to>` | a drift finding |
 | `#census/<processor>/<id>` | the circuits of a processor, decoded |
@@ -155,7 +159,7 @@ src/
   server/       app · verify (determination engine) · ledger · sweep · drift · anchor · census · seed · db
   anchor/       cli (deploy, anchor, rehearse)
 contracts/     LedgerAnchor.sol
-test/           170 tests
+test/           178 tests
 evidence/       gates.json, rehearsal runs, the unsigned tape-out plan
 web/            React + Vite + Tailwind — eight pages
 ```

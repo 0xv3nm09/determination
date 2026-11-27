@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, ArrowRight, BadgeCheck, ChevronDown, Loader2, Play, RotateCcw, ScrollText } from 'lucide-react';
+import { AlertTriangle, ArrowRight, BadgeCheck, ChevronDown, Cpu, Loader2, Play, RotateCcw, ScrollText } from 'lucide-react';
 import { PUBLISHED_RULE_ID, api, ruleOptionLabel, short, type RecomputeResult, type RuleView, type VerifyResult } from '../lib/types';
 import { replayCommands, type Replay } from '../lib/abi';
 import { CopyBtn } from './CopyBtn';
+import { GateTrace } from './GateTrace';
 import { CircuitPill, DecisionPill, RuleLabelPill, StatusPill } from './StatusPill';
 
 type Vector = { pmt: number; disabledMember: boolean; govtEmployee: boolean; govtEmployeeSpouse: boolean; largeLandholder: boolean };
@@ -215,6 +216,8 @@ export function Verify({ initialRuleId, rules, connecting }: { initialRuleId: st
 /** Everything a receipt shows, and nothing it cannot back. */
 function Receipt({ res, rules }: { res: VerifyResult; rules: RuleView[] }) {
   const [showCommands, setShowCommands] = useState(false);
+  const [showTrace, setShowTrace] = useState(false);
+  useEffect(() => setShowTrace(false), [res.receipt]);
   const live = res.corroboration !== null;
   const circuit = rules.find((r) => r.ruleId === res.rule.ruleId)?.circuit ?? null;
   const replay: Replay | null =
@@ -381,6 +384,24 @@ function Receipt({ res, rules }: { res: VerifyResult; rules: RuleView[] }) {
             </>
           )}
         </ReceiptCard>
+      </div>
+
+      <div className="card px-5 py-4">
+        <button className="flex w-full items-center justify-between gap-3 text-left text-[13px] font-bold" onClick={() => setShowTrace((s) => !s)} aria-expanded={showTrace}>
+          <span className="flex items-center gap-2">
+            <Cpu size={14} className="text-accent" />
+            Gate-level evaluation — the value at every one of the {res.gateCount} NAND gates
+          </span>
+          <span className="flex items-center gap-1 text-[11px] font-normal text-muted">
+            {showTrace ? 'hide' : 'show'}
+            <ChevronDown size={13} className={`transition-transform ${showTrace ? 'rotate-180' : ''}`} />
+          </span>
+        </button>
+        {showTrace && (
+          <div className="mt-3 border-t border-edge/60 pt-3">
+            <GateTrace key={res.receipt} ruleId={res.rule.ruleId} vector={res.vector} />
+          </div>
+        )}
       </div>
     </>
   );
