@@ -1,101 +1,175 @@
 # Determination
 
-**The rule is hardware.** BISP Kafaalat eligibility, compiled to pure NAND gates, with the engine proven byte-equivalent to live on-chain circuits on X Layer (OKX), every decision pinned to a block hash, and every decision written to a hash-chained evidence ledger.
+**The rule is hardware.** A published eligibility rule, compiled to pure NAND gates for TapeOut on X Layer (OKX) — with the engine that runs it proven byte-identical to the chain's own `eval()`, every decision pinned to a block hash, and every decision written to a hash-chained ledger anyone can recompute.
 
-Built for the OKX Challenge / TapeOut track. Read-only: no wallet, no signing, no gas — `eval()` on a TapeOut processor is a free read, and that is the entire technical foundation.
+Built for the OKX Challenge / TapeOut track. Read-only: the server never signs and never spends. `eval()` on a TapeOut processor is a free read, and that is the entire technical foundation.
 
 ---
 
-## What is real here (audit v3.1 — all critical findings resolved)
+## Read this first: where the rule stands against the publication
 
-| Piece | Status | Proof |
+The registry's main entry encodes the BISP Kafaalat household eligibility test. BISP's own pages were read directly on 2026-11-26 (the [Kafaalat programme page](https://bisp.gov.pk/Detail/YTgzNjkxM2YtN2ViMC00MjA5LWI0MDMtNzM4ZWJmMGVlNzc5), the [NSER page](https://bisp.gov.pk/Detail/Y2M0MjU2MDctYzE3My00YTNkLWFlODctMWNmNDM0ODhjZGFj), and the [Kifaalat guide, 2022](https://www.bisp.gov.pk/SiteImage/Misc/files/KifalatEngUrdu_2022.pdf)). This is what they establish — and the app says the same thing on every page that shows the rule.
+
+| Part of the entry | Status |
+|---|---|
+| Cut-off 32; 37 with a differently abled member | **BISP's, verbatim**: *"The current PMT cut-off score of 32 was approved by the BISP Board in its 52nd meeting held on 23rd September, 2021."* … *"for families with a differently abled person, the PMT cut-off score is set at 37 for eligibility."* |
+| Exclusions: government employee, spouse of a government employee, large landholder | **Not found in the publication.** They come from the build guide. BISP refers to a "profiling" step (*"cleared from profiling"*) without publishing what it contains |
+| Relaxation of the cut-off for transgender applicants | **In the publication, not modelled** — the entry has no pin for it |
+
+The size of that gap is a number, not a worry:
+
+| | Eligible, of 1,616 valid profiles |
+|---|---|
+| The published cut-offs alone | **568** |
+| The main entry (cut-offs + the three exclusions) | **71** |
+| Decided by the three unsourced exclusions | **497 — 87.5% of everyone the published cut-offs admit** |
+
+Both versions are in the registry as compiled circuits, and the Drift page lists all 497 profiles. **Which one should be the registry's published rule is a decision for the project owner and has not been made.** Nothing should be taped out until it is. If the exclusions do come from a BISP document, the citation belongs in `src/description/bisp.ts`.
+
+---
+
+## What is real here
+
+| Claim | Status | Check it |
 |---|---|---|
-| X Layer connection, factory ABI | **verified live** | `npm run gates` — day 1: chain 196, 435 registered processors, OrderGuard registered, negative control false |
-| Processor ABI, eval truth table, EIP-1898 pinning | **verified live** | day 2: Risk Alert Gate truth table 4/4, pinned read at block hash, `"no circuit"` revert |
-| Netlist decoder + local evaluator | **verified live** | differential: 19/19 combinational OrderGuard circuits match on-chain `eval()` on every swept vector (up to 33 inputs, 119 gates); decode→encode round-trips byte-exact |
-| Rule matches the **publication** | **verified independently** | BISP compiler sweep: 1,616/1,616 valid vectors agree with `src/description/bisp.ts` — written from the publication with its own literals, sharing **no code or constants** with the compiler (import-graph guard enforces it) |
-| Counterexample sweep | **built** | `#counterexamples` — exhaustive sweep, per-row evidence, CSV export |
-| Server + ledger + census cache | **running** | fastify + better-sqlite3 on `:19600`, SHA-256 hash chain re-verified on every health check |
-| Web UI | **running** | Mandate design language, chip-lab dark scheme, 7 hash-routed pages, deep-linked receipts |
+| Connected to X Layer; factory ABI; OrderGuard registered | **verified on mainnet** | `npm run gates` → day 1 |
+| Processor ABI; `eval()` truth table; EIP-1898 pinned reads | **verified on mainnet** | day 2 |
+| Local engine = on-chain `eval()` | **verified on mainnet**: 25 of 25 combinational circuits on OrderGuard, every swept vector (up to 33 inputs, 119 gates); decode → encode round-trips byte-exact. The 4 latch circuits round-trip only | differential |
+| A whole sweep pinned to one block, on the public RPC | **verified on mainnet**: all 256 input vectors of an existing 8-input circuit evaluated at one block hash, 256 of 256 equal to the local engine, in 8.1 s | chain-sweep |
+| Each version's circuit = its independently written reference | **verified locally**: 1,616 of 1,616 vectors, every version | bisp; `npm test` |
+| The description shares nothing with the compiler | **enforced** by an import-graph guard | description-isolation |
+| Tape-out: mint, tape out, read the bytes back, evaluate all 1,616 vectors on chain | **rehearsed on a local fork of mainnet**, all six versions, through the server's own code. Not on mainnet | `npm run tapeout:rehearse` |
+| Live-circuit checks (FR-02 byte-compare, FR-04 corroboration, withholding) | **built and rehearsed on the fork**; `npm test` covers every path with the chain mocked | `test/verify-live.test.ts` |
+| Ledger anchor contract | **built, compiled, rehearsed on the fork** (6 of 6 checks incl. attempts to break it). Not deployed | `npm run anchor:rehearse` |
+| Server, ledger, sweep, drift, census, eight-page web app | **running** | `npm start` |
 
-Gate claims render from `evidence/gates.json` — the artifact each gate run writes — not from static text.
+A rehearsal is strong evidence that a flow works. It is not a circuit on X Layer mainnet, and nothing in the app says otherwise.
 
-## The rule (registry entry `BISP-KAFAALAT-V2`)
+## The registry — rules as data
 
+One family (BISP Kafaalat), six versions. To add one, add an entry in `src/registry/rules.ts`.
+
+| Version | Cut-offs | Exclusions | Eligible of 1,616 | Circuit |
+|---|---|---|---|---|
+| `BISP-KAFAALAT-V2` — main entry | 32 / 37 | all three | 71 | 46 NAND, 322 bytes |
+| `…-CUTONLY` — the published cut-offs alone | 32 / 37 | none | 568 | 37 NAND, 259 bytes |
+| `…-C30` — standard cut-off tightened | 30 / 37 | all three | 69 | 43 NAND |
+| `…-C35` — standard cut-off widened | 35 / 37 | all three | 74 | 40 NAND |
+| `…-NOPWD` — PWD relaxation removed | 32 / 32 | all three | 66 | 27 NAND |
+| `…-PWD40` — PWD cut-off widened | 32 / 40 | all three | 74 | 49 NAND |
+
+- **Pins (11, LSB-first into `eval()`):** `pmt[0..6]` little-endian 7-bit field · `disabledMember(7)` · `govtEmployee(8)` · `govtEmployeeSpouse(9)` · `largeLandholder(10)`
+- **Valid space:** 101 × 2⁴ = 1,616 vectors. Scores above 100 are rejected at validation, never packed.
+- **Independence:** the published description lives in `src/description/bisp.ts` with its own literals and imports nothing from the compiler — in either direction. A guard test fails the build if that changes.
+
+## What backs a determination
+
+The app never claims more than it has.
+
+**While the circuit is not on chain** (now):
+1. The local decision, checked against the rule's independently written reference on every call.
+2. **Engine attestation** — the local evaluator's byte-equivalence with X Layer's own `eval()` across live circuits, read from `evidence/gates.json`.
+3. **Chain liveness** — a pinned `eval()` on a stand-in circuit, showing the on-chain path is alive. It is not a check of this rule, and it is labelled that way.
+
+**Once the circuit is taped out**, automatically:
+- **FR-02** — the on-chain netlist is read back and byte-compared with the compiled artifact before any determination.
+- **FR-04** — the circuit itself is evaluated on chain at the pinned block and compared bit-for-bit. A disagreement **withholds** the verdict. If the chain cannot be reached, no determination is issued at all.
+
+## Three-way exhaustive sweep
+
+Every valid vector is evaluated by the compiled netlist and by the independent description — and, once live, by the circuit itself on X Layer, all 1,616 at **one pinned block hash**. A sweep without the third leg is labelled `2-of-3 · circuit not live`; it never borrows the authority of a third. Disagreements are distinguished: `netlist_vs_description`, `chain_vs_netlist`, `chain_unavailable` (RPC weather, not evidence). The full log exports as CSV.
+
+## Policy drift — who moves when the cut-off moves
+
+Because the input space can be enumerated, the exact set of profiles that gain or lose eligibility between any two versions is computed, not estimated. Each moved profile carries the bytes that show it. A finding can be pinned to the ledger.
+
+## Ledger
+
+SHA-256 hash-chained, recomputed in full on every health check (not a stored flag). Every hash and command in the UI can be copied in full. `LedgerAnchor` (`contracts/LedgerAnchor.sol`) puts the ledger's head hash on chain so a third party can prove *when* an entry existed; it is keyed per anchoring address, because a single shared sequence would let anyone permanently block every other ledger.
+
+## Tape-out
+
+Nothing of this project is on X Layer mainnet yet. It takes about **0.0066 OKB** plus gas for the main entry, and one command once a wallet is funded:
+
+```bash
+npm run tapeout:plan      # the exact unsigned transactions, fees read live from the chain. No key.
+TAPEOUT_PRIVATE_KEY=… TAPEOUT_SPEND_CONFIRM=SPEND-OKB-ON-XLAYER-MAINNET \
+  npm run tapeout:execute # mints the NAND transistors, tapes out, reads the bytes back (FR-02),
+                          # evaluates all 1,616 vectors on chain, then writes evidence/circuit-live.json
 ```
-eligible = (pmt ≤ 32 ∨ (disabledMember ∧ pmt ≤ 37))
-           ∧ ¬govtEmployee ∧ ¬govtEmployeeSpouse ∧ ¬largeLandholder
-```
 
-- **Source (published):** BISP Benazir Kafaalat — NSER PMT cut-off 32; relaxed to 37 where the household contains a differently abled person; excluded: government employee, spouse of a government employee, large landholder.
-- **Pins (11, LSB-first into `eval()`):** `pmt[0..6]` little-endian 7-bit field, `disabledMember(7)`, `govtEmployee(8)`, `govtEmployeeSpouse(9)`, `largeLandholder(10)`
-- **Valid space:** 101 × 2⁴ = 1,616 vectors (PMT > 100 is rejected at validation, never packed)
-- **Compiled:** 46 NAND gates, 322 bytes
-- **Not published:** the PMT scoring formula itself. This freezes the eligibility test, not the score computation — see the Registry page disclosures.
+The server picks the circuit up from that file and turns on FR-02, FR-04 and the third leg of the sweep.
 
-## Verification framing (the honest part)
-
-Three distinct claims, never conflated:
-
-1. **Engine attestation** — the local evaluator is byte-equivalent to X Layer's own `eval()` across 19 live circuits. This is the verification that exists today and it is proven, not asserted.
-2. **Chain liveness** — every receipt carries a pinned `eval()` probe against OrderGuard circuit #18 (19-in/1-out, so the vector is never truncated). A liveness probe is not rule corroboration.
-3. **Corroboration** — only exists once the BISP circuit is taped out (`REGISTRY.circuit.status = 'live'`): the real circuit is evaluated on-chain, outputs are compared bit-for-bit, and the decision is **WITHHELD** on disagreement (FR-04). That path is implemented and dormant until tape-out.
-
-Tape-out (~0.006 OKB) is deferred until a wallet is provisioned (FR-13). The compiled netlist bytes and their SHA-256 are published on the Registry page; anyone can decode and re-run them today.
+- The wallet must be a **plain account with no code**. TapeOut's mint checks whether the sender has code, so an EIP-7702-delegated wallet cannot mint directly.
+- Minting is permissionless for such an account: 0.0001 OKB per NAND plus a 0.00066 OKB protocol fee, and 0.0013 OKB to tape out.
+- Creating a processor through the factory reverts for an ordinary wallet, so the circuit goes onto an existing processor (OrderGuard, which has supply).
 
 ## Run it
 
 ```bash
 npm install
-npm run gates         # all five gates, live chain (~3 min; writes evidence/gates.json)
-npm run bisp          # compiler sweep vs the independent description (instant)
-npm run build:web     # build the UI
-npm run seed          # cold start: sweep + 12 determinations + census (best-effort online)
-npm start             # serve api + ui on http://127.0.0.1:19600
+npm test                # 170 tests, no network
+npm run gates           # the six mainnet gates; writes evidence/gates.json (~5 min)
+npm run build:web       # the UI
+npm run seed            # cold start: a sweep per version + 12 pinned determinations + the census
+npm start               # http://127.0.0.1:19600
 ```
 
-Environment: copy `.env.example` to `.env` — `PORT` (19600), `HOST` (`127.0.0.1`; `0.0.0.0` only behind a reverse proxy on a VPS), `X_LAYER_RPC` (secondary provider override), `RATE_LIMIT_PER_MIN`.
+Environment (all optional; see `.env.example`): `PORT`, `HOST`, `X_LAYER_RPC`, `RATE_LIMIT_PER_MIN`.
 
-If the RPC is down, `/api/health` serves the last good snapshot flagged **UNVERIFIED AGAINST LIVE CHAIN** (banner in the UI) — an outage degrades to honesty, not a blank app.
+### Rehearse everything for free, on a local fork of mainnet
 
-## Pages
+```bash
+anvil --fork-url https://rpc.xlayer.tech --chain-id 196 --port 8546
+npm run tapeout:rehearse -- --all   # every version: mint, tape out, byte-check, 1,616 vectors on chain,
+                                    # three-way sweep, FR-02, FR-04, drift — via the server's own code
+npm run anchor:rehearse              # deploy, anchor, read back, then try to break it
+```
 
-| Route | What it does |
+Nothing real is touched: the rehearsal refuses any node that is not a local anvil fork, uses a key that has never been used anywhere, and writes its evidence as `mode: rehearsal-fork`, which the server never loads as a live circuit. Do not use anvil's default test keys — those addresses are EIP-7702-delegated on X Layer mainnet, so the mint treats them as contracts.
+
+### Pages
+
+| Route | What it is |
 |---|---|
-| `#home` | pitch, live stats, artifact-driven gate pills |
-| `#verify` | determination + receipt: permalink, copyable hashes, attestation + liveness cards |
-| `#receipt/DET-n-hash` | **shareable receipt permalink** — re-runs the stored vector live (recompute, never read back) |
-| `#census` | processor census: scan (batched, capped), netlist hex, decoded gate list |
-| `#ledger` | hash-chained evidence, walkable: expand an entry, copy hashes, jump to prev/next, OKLink |
-| `#stack` | live chain state, drift detection vs frozen baseline, gate artifact |
-| `#registry` | rule + citation, pin table, frozen bytes, disclosures (FR-14) |
-| `#counterexamples` | exhaustive sweep vs the published description, CSV export |
+| `#home` | the claim → proof → where-to-check table |
+| `#verify` · `#receipt/DET-n-hash` | a determination and its permalink, recomputed live on open |
+| `#counterexamples` · `#sweep/<ruleId>` | the exhaustive sweep and its evidence |
+| `#drift/<from>/<to>` | a drift finding |
+| `#census/<processor>/<id>` | the circuits of a processor, decoded |
+| `#ledger/<seq>` | the chain, walkable entry by entry |
+| `#registry` | the rule, its citation, where it stands against the publication, the tape-out quote |
+| `#stack` | what is on mainnet, drift detection, the gate artifact |
 
 ## Layout
 
 ```
 src/
-  chain/        client.ts (viem, dual-endpoint fallback) · abi.ts · pinnedCall.ts (EIP-1898 + reorg-safe fallback)
-  engine/       netlist.ts — decode / encode / local eval (NAND·LATCH·REF, u24 big-endian)
-  description/  bisp.ts — THE PUBLISHED RULE, independent of the compiler (FR-07/C2)
-  rule/         pack.ts (LSB-first packing) · bisp.ts (NAND compiler)
-  verify/       day1 · day2 · differential · bisp · description-isolation · gates-artifact
-  server/       index.ts · verify.ts (determination engine) · ledger.ts · sweep.ts · census.ts · seed.ts · db.ts
-web/            React + Vite + Tailwind — 7 pages, deep-linked, chip-lab dark
-evidence/       gates.json — the gate-run artifact the UI renders
+  chain/        client · abi · pinnedCall (EIP-1898) · onchainEval (pinned batch) · guards (spend) · tapeoutAbi
+  engine/       netlist.ts — decode / encode / local eval (NAND · LATCH · REF, u24 big-endian)
+  description/  bisp.ts — the rule written from the publication, with its own literals
+  rule/         bisp.ts (NAND compiler) · pack.ts · space.ts (the 1,616 vectors)
+  registry/     rules.ts (versions as data) · fr02.ts (byte-check of a live circuit)
+  verify/       the six gates · gates-artifact.ts
+  tapeout/      plan (unsigned) · flow (guarded) · evidence · cli
+  server/       app · verify (determination engine) · ledger · sweep · drift · anchor · census · seed · db
+  anchor/       cli (deploy, anchor, rehearse)
+contracts/     LedgerAnchor.sol
+test/           170 tests
+evidence/       gates.json, rehearsal runs, the unsigned tape-out plan
+web/            React + Vite + Tailwind — eight pages
 ```
 
-## Deploy (VPS)
+## Not built
 
-```bash
-npm ci && npm run build:web && npm run seed
-HOST=0.0.0.0 PORT=19600 npm start   # behind nginx/caddy with TLS
-```
+- **A second rule (BISP Taleemi Wazaif).** The publication was checked and is clear enough to encode honestly — the [programme page](https://bisp.gov.pk/Detail/YzNlY2Q2ZGYtNjIwZS00MjNiLWFhMmEtZGM5NWNkMjZhMjQ3) states the Kafaalat-beneficiary link, the age bands (4–12 primary, 8–18 secondary, 13–22 higher secondary), school admission, mandatory B-form verification, 70% quarterly attendance from the second quarter, and suspension after three consecutive non-compliant quarters. It has not been built; it is the natural next step once the Kafaalat question above is settled.
+- REF composition (a reusable comparator circuit) and publishing the verifier to DeWEB.
+- Accounts, multi-tenancy, third-party rule submission, counterexample bounties, and anything with a model in it. The decision path stays deterministic.
 
-## Sources the build stands on
+## Sources
 
-- [tapemkt NETLIST-FORMAT.md](https://github.com/xm1319/tapemkt) — reverse-engineered netlist spec, verified against OrderGuard on mainnet
-- [viem](https://viem.sh/docs/actions/public/call) — native EIP-1898 (`blockHash` + `requireCanonical`) support
-- [EIP-1898](https://eips.ethereum.org/EIPS/eip-1898) — pinned reads
-- [X Layer RPC docs](https://web3.okx.com/onchainos/dev-docs/xlayer/developer/rpc-endpoints/rpc-endpoints) — endpoints + 100 req/s/IP limit
-- [BISP](https://www.bisp.gov.pk/) — Kafaalat eligibility cut-offs (32; 37 with a differently abled member)
+- BISP: [Benazir Kafaalat](https://bisp.gov.pk/Detail/YTgzNjkxM2YtN2ViMC00MjA5LWI0MDMtNzM4ZWJmMGVlNzc5) · [NSER](https://bisp.gov.pk/Detail/Y2M0MjU2MDctYzE3My00YTNkLWFlODctMWNmNDM0ODhjZGFj) · [Kifaalat guide 2022](https://www.bisp.gov.pk/SiteImage/Misc/files/KifalatEngUrdu_2022.pdf) · [Taleemi Wazaif](https://bisp.gov.pk/Detail/YzNlY2Q2ZGYtNjIwZS00MjNiLWFhMmEtZGM5NWNkMjZhMjQ3) — read 2026-11-26
+- [tapemkt NETLIST-FORMAT.md](https://github.com/xm1319/tapemkt) — the netlist encoding, community-reverse-engineered and re-verified here against the chain
+- [viem](https://viem.sh/docs/actions/public/call) · [EIP-1898](https://eips.ethereum.org/EIPS/eip-1898) · [X Layer RPC](https://web3.okx.com/onchainos/dev-docs/xlayer/developer/rpc-endpoints/rpc-endpoints)
+
+Licence: MIT.
