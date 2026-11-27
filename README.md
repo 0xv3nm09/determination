@@ -133,7 +133,7 @@ The server picks the circuit up from that file and turns on FR-02, FR-04 and the
 
 ```bash
 npm install
-npm test                # 178 tests, no network
+npm test                # 179 tests, no network
 npm run gates           # the six mainnet gates; writes evidence/gates.json (~5 min)
 npm run build:web       # the UI
 npm run seed            # cold start: a sweep per version + 12 pinned determinations + the census
