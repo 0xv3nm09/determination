@@ -180,8 +180,9 @@ src/
   server/       app · verify (determination engine) · ledger · sweep · drift · anchor · census · seed · db
   anchor/       cli (deploy, anchor, rehearse)
 contracts/     LedgerAnchor.sol
-test/           178 tests
+test/           179 tests
 evidence/       gates.json, rehearsal runs, the unsigned tape-out plan
+docs/           architecture · evidence · results · tapeout · diagrams · feedback · deploy
 web/            React + Vite + Tailwind — eight pages
 ```
 
