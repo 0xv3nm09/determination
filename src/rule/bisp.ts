@@ -11,10 +11,11 @@
  *   bit 9      govtEmployeeSpouse
  *   bit 10     largeLandholder
  *
- * Rule shape, with cut-offs as parameters:
+ * Rule shape, with cut-offs and exclusions as parameters:
  *
- *   eligible = (pmt ≤ standard ∨ (disabledMember ∧ pmt ≤ pwd))
- *              ∧ ¬govtEmployee ∧ ¬govtEmployeeSpouse ∧ ¬largeLandholder
+ *   eligible = (pmt ≤ standard ∨ (disabledMember ∧ pmt ≤ pwd)) ∧ ¬(any applied exclusion)
+ *
+ * An exclusion that is not applied contributes no gates at all.
  *
  * The PUBLISHED cut-offs (BISP Kafaalat: 32, relaxed to 37 where the
  * household contains a differently abled person) live in BISP_THRESHOLDS
@@ -40,6 +41,22 @@ export interface Thresholds {
 /** The published BISP Kafaalat cut-offs. */
 export const BISP_THRESHOLDS = { standard: 32, pwd: 37 } as const satisfies Thresholds;
 
+export interface Exclusions {
+  govtEmployee: boolean;
+  govtEmployeeSpouse: boolean;
+  largeLandholder: boolean;
+}
+
+/**
+ * The three exclusions the registry's main entry applies. They are NOT part
+ * of the cut-offs: they were not found in BISP's published pages (see
+ * src/description/bisp.ts). They are a parameter so a version can be
+ * compiled without them.
+ */
+export const BISP_EXCLUSIONS: Exclusions = { govtEmployee: true, govtEmployeeSpouse: true, largeLandholder: true };
+
+export const NO_EXCLUSIONS: Exclusions = { govtEmployee: false, govtEmployeeSpouse: false, largeLandholder: false };
+
 export const BISP_NIN = 11;
 export const BISP_NOUT = 1;
 
@@ -57,6 +74,7 @@ export interface BispVector {
 
 export interface CompiledCircuit {
   thresholds: Readonly<Thresholds>;
+  exclusions: Readonly<Exclusions>;
   records: NetlistRecord[];
   netlist: `0x${string}`;
   gateCount: number;
@@ -147,9 +165,12 @@ function assertThresholds(t: Readonly<Thresholds>): void {
 
 /**
  * Compile the rule to a netlist. Pure function; deterministic bytes for any
- * given cut-offs. Defaults to the published cut-offs.
+ * given cut-offs and exclusions. Defaults to the registry's main entry.
  */
-export function compileBisp(thresholds: Readonly<Thresholds> = BISP_THRESHOLDS): CompiledCircuit {
+export function compileBisp(
+  thresholds: Readonly<Thresholds> = BISP_THRESHOLDS,
+  exclusions: Readonly<Exclusions> = BISP_EXCLUSIONS,
+): CompiledCircuit {
   assertThresholds(thresholds);
   const b = new NandBuilder(BISP_NIN);
   const disabled = b.pmt(7);
@@ -169,14 +190,21 @@ export function compileBisp(thresholds: Readonly<Thresholds> = BISP_THRESHOLDS):
     income = leStandard;
   }
 
-  // ---- exclusions ------------------------------------------------------
-  const excluded = b.or(b.or(govt, spouse), land);
-  const clean = b.not(excluded);
+  // ---- exclusions — only those this version applies, in a fixed order ----
+  const applied = [exclusions.govtEmployee && govt, exclusions.govtEmployeeSpouse && spouse, exclusions.largeLandholder && land].filter(
+    (pin): pin is number => pin !== false,
+  );
+  let clean: number;
+  if (applied.length === 3) clean = b.not(b.or(b.or(applied[0]!, applied[1]!), applied[2]!));
+  else if (applied.length === 2) clean = b.not(b.or(applied[0]!, applied[1]!));
+  else if (applied.length === 1) clean = b.not(applied[0]!);
+  else clean = CONST_ONE; // no exclusion: nothing to be clean of
 
   // ---- eligible = income ∧ clean — MUST be produced by the last gate ----
   // (the last nOut signals are the circuit outputs)
   let eligible: number;
   if (income === CONST_ZERO) eligible = CONST_ZERO;
+  else if (clean === CONST_ONE) eligible = income;
   else if (income === CONST_ONE) eligible = clean;
   else eligible = b.and(income, clean);
   if (eligible !== b.last) {
@@ -186,5 +214,5 @@ export function compileBisp(thresholds: Readonly<Thresholds> = BISP_THRESHOLDS):
 
   const records = b.records;
   const netlist = encodeNetlist(records);
-  return { thresholds: { ...thresholds }, records, netlist, gateCount: records.length, byteLength: (netlist.length - 2) / 2 };
+  return { thresholds: { ...thresholds }, exclusions: { ...exclusions }, records, netlist, gateCount: records.length, byteLength: (netlist.length - 2) / 2 };
 }

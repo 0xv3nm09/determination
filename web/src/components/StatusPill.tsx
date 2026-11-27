@@ -1,5 +1,5 @@
 import { AlertTriangle, ShieldAlert, ShieldCheck, ShieldX } from 'lucide-react';
-import type { CircuitStatus, RuleLabel, RowStatus } from '../lib/types';
+import { CUT_ONLY_RULE_ID, type CircuitStatus, type RuleLabel, type RowStatus } from '../lib/types';
 
 export function DecisionPill({ decision }: { decision?: string | null }) {
   if (!decision) return <span className="pill bg-slate-700/40 text-slate-300">—</span>;
@@ -17,14 +17,31 @@ export function DecisionPill({ decision }: { decision?: string | null }) {
   );
 }
 
-/** PUBLISHED versus HYPOTHETICAL — never blurred. */
-export function RuleLabelPill({ label }: { label: RuleLabel | undefined }) {
+/**
+ * What kind of version this is — and never more than is true.
+ *
+ * The main entry's cut-offs are BISP's but its three exclusions are not
+ * found in the publication; the comparison version is the published
+ * cut-offs alone; every other version is a what-if.
+ */
+export function RuleLabelPill({ label, ruleId }: { label: RuleLabel | undefined; ruleId?: string }) {
   if (!label) return null;
-  return label === 'PUBLISHED' ? (
-    <span className="pill border border-ok/30 bg-ok/10 text-ok">
-      <ShieldCheck size={11} /> PUBLISHED RULE
-    </span>
-  ) : (
+  if (label === 'PUBLISHED') {
+    return (
+      <span className="pill border border-amber/40 bg-amber/10 text-amber" title="The cut-offs are BISP’s, verbatim. The three exclusions are not found in BISP’s published pages.">
+        <ShieldCheck size={11} className="text-ok" /> MAIN ENTRY · CUT-OFFS PUBLISHED
+        <AlertTriangle size={11} /> EXCLUSIONS UNSOURCED
+      </span>
+    );
+  }
+  if (ruleId === CUT_ONLY_RULE_ID) {
+    return (
+      <span className="pill border border-ok/30 bg-ok/10 text-ok" title="Exactly the two PMT cut-offs BISP publishes, and nothing else.">
+        <ShieldCheck size={11} /> COMPARISON · THE PUBLISHED CUT-OFFS ALONE
+      </span>
+    );
+  }
+  return (
     <span className="pill border border-amber/40 bg-amber/10 text-amber" title="A what-if compiled by this registry. Not BISP policy.">
       <AlertTriangle size={11} /> HYPOTHETICAL — NOT BISP POLICY
     </span>

@@ -53,7 +53,7 @@ export interface SweepSummary {
   netlistSha256: string;
   gateCount: number;
   byteLength: number;
-  checkedAgainst: 'published-literal' | 'parameterised';
+  checkedAgainst: 'published-literal' | 'cut-offs-only-literal' | 'parameterised';
   /** one counterexample of each kind at most */
   disagreements: Record<RowStatus, number>;
 }

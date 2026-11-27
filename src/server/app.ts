@@ -144,8 +144,11 @@ export function ruleView(rule: CompiledRule) {
     title: rule.version.title,
     note: rule.version.note,
     ruleText: rule.ruleText,
+    caveat: rule.caveat,
+    eligibleProfiles: rule.eligibleProfiles,
     citation: rule.version.citation,
     pins: rule.pins,
+    exclusions: { ...rule.version.exclusions },
     nIn: rule.nIn,
     nOut: rule.nOut,
     thresholds: { ...rule.version.thresholds },
@@ -260,6 +263,16 @@ async function health() {
   healthCache = { at: Date.now(), data };
   writeSnapshot(data); // offline fallback artifact (audit H3)
   return data;
+}
+
+/**
+ * Refresh health in the background. A recompute reads the chain for several
+ * seconds; if it only ran when a request arrived, whoever triggered it would
+ * wait. Refreshed on a timer, every request finds a warm answer — and one
+ * that fails leaves the previous answer in place for the route to flag stale.
+ */
+export function refreshHealth(): Promise<unknown> {
+  return health().catch(() => undefined);
 }
 
 export async function buildApp(): Promise<FastifyInstance> {
@@ -491,7 +504,18 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   // ---------- static web ----------
   if (existsSync(webDist)) {
-    await app.register(fastifyStatic, { root: webDist, prefix: '/' });
+    await app.register(fastifyStatic, {
+      root: webDist,
+      prefix: '/',
+      cacheControl: false,
+      setHeaders(reply, filePath) {
+        // The HTML shell names content-hashed assets, so it must always be
+        // revalidated; the hashed assets themselves can be cached for good.
+        if (filePath.endsWith('.html')) reply.header('cache-control', 'no-cache');
+        else if (filePath.includes(`${path.sep}assets${path.sep}`)) reply.header('cache-control', 'public, max-age=31536000, immutable');
+        else reply.header('cache-control', 'no-cache');
+      },
+    });
     app.setNotFoundHandler((req, reply) => {
       if (req.url.startsWith('/api')) return reply.code(404).send({ error: 'not found' });
       return reply.sendFile('index.html');

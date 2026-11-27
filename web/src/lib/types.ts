@@ -19,16 +19,21 @@ export interface RuleView {
   title: string;
   note: string;
   ruleText: string;
+  /** plain statement of where this version stands against the publication (main entry only) */
+  caveat: string | null;
+  /** how many of the 1,616 valid profiles this version finds eligible */
+  eligibleProfiles: number;
   citation: string | null;
   pins: string;
   nIn: number;
   nOut: number;
   thresholds: { standard: number; pwd: number };
+  exclusions: { govtEmployee: boolean; govtEmployeeSpouse: boolean; largeLandholder: boolean };
   gateCount: number;
   byteLength: number;
   netlistSha256: string;
   netlistHex: string;
-  checkedAgainst: 'published-literal' | 'parameterised';
+  checkedAgainst: 'published-literal' | 'cut-offs-only-literal' | 'parameterised';
   circuit: {
     status: CircuitStatus;
     processor: string | null;
@@ -55,7 +60,7 @@ export interface SweepSummary {
   netlistSha256: string;
   gateCount: number;
   byteLength: number;
-  checkedAgainst: 'published-literal' | 'parameterised';
+  checkedAgainst: 'published-literal' | 'cut-offs-only-literal' | 'parameterised';
   disagreements: Record<RowStatus, number>;
   legsLabel?: string;
 }
@@ -139,7 +144,8 @@ export interface Rehearsal {
 }
 
 export interface Health {
-  ok: boolean;
+  /** absent only while the first response is still on its way */
+  ok?: boolean;
   chainId?: number;
   block?: { number: string; hash: string; ts: number };
   factory?: { address: string; cpuCount: string; sealed: boolean };
@@ -251,6 +257,15 @@ export interface TapeoutPlan {
 }
 
 export const PUBLISHED_RULE_ID = 'BISP-KAFAALAT-V2';
+/** the published cut-offs with the three exclusions switched off */
+export const CUT_ONLY_RULE_ID = 'BISP-KAFAALAT-V2-CUTONLY';
+
+/** How a version is named in a menu. Says what each one is — no more. */
+export function ruleOptionLabel(r: { ruleId: string; label: RuleLabel; title: string }): string {
+  if (r.ruleId === PUBLISHED_RULE_ID) return 'Main entry — cut-offs 32 / 37, with three exclusions';
+  if (r.ruleId === CUT_ONLY_RULE_ID) return 'Comparison — the published cut-offs alone, no exclusions';
+  return `what-if — ${r.title}`;
+}
 
 export const OKLINK = {
   address: (a: string) => `https://www.oklink.com/x-layer/address/${a}`,

@@ -1,7 +1,8 @@
 import { ArrowRight, FileCheck2, FlaskConical, GitCompareArrows, Lock, Radio, Zap } from 'lucide-react';
-import type { Health, RuleView } from '../lib/types';
+import { CUT_ONLY_RULE_ID, fmt, type Health, type RuleView } from '../lib/types';
 import type { Page } from '../App';
 import { Kicker } from './StatusPill';
+import { SourcingNotice } from './SourcingNotice';
 
 /**
  * Home — content-first, in the Mandate/Airlock register: a one-line
@@ -17,6 +18,7 @@ export function Home({ health, go }: { health: Health | null; go: (p: Page, ...r
   const diffPass = Number(diff?.counts?.circuitsPass ?? 0);
   const sweep = health?.sweep ?? null;
   const rehearsal = health?.rehearsal ?? null;
+  const cutOnly = rules.find((r) => r.ruleId === CUT_ONLY_RULE_ID);
   const live = rules.filter((r) => r.circuit.status === 'live');
   const publishedLive = published?.circuit.status === 'live';
   // Until the first health response arrives nothing is known — and a zero is a claim, not a placeholder.
@@ -30,7 +32,7 @@ export function Home({ health, go }: { health: Health | null; go: (p: Page, ...r
     // only stated once the gate artifact has actually been read
     ...(diff?.status === 'PASS' ? [{ text: `${diffPass} live circuits byte-identical`, title: 'our evaluator vs on-chain eval(), every swept vector' }] : []),
     ...(sweep
-      ? [{ text: `${sweep.threeWayAgrees.toLocaleString()}/${sweep.total.toLocaleString()} vectors match`, title: sweep.chain === 'xlayer' ? 'netlist, publication and X Layer mainnet' : 'compiled netlist vs the published rule — no third leg yet' }]
+      ? [{ text: `${sweep.threeWayAgrees.toLocaleString()}/${sweep.total.toLocaleString()} vectors match`, title: sweep.chain === 'xlayer' ? 'the circuit, its written description and X Layer mainnet agree' : 'the compiled circuit vs its independently written description — no third leg yet' }]
       : []),
     { text: '0 counterexamples', title: 'public log, CSV export' },
     { text: 'EIP-1898 pinned', title: 'every read pinned to a block hash' },
@@ -173,10 +175,18 @@ export function Home({ health, go }: { health: Health | null; go: (p: Page, ...r
                     'counterexamples',
                   ],
                   [
-                    'The rule is the published one',
-                    'Cut-off 32, relaxed to 37 for a household with a differently abled member; exclusions per BISP Kafaalat — cited in the registry, and asserted by three separate sources in the tests',
+                    'The cut-offs are the published ones',
+                    'Verbatim from bisp.gov.pk: 32, and 37 for a family with a differently abled person. Read directly, quoted in the registry, and asserted by three separate sources in the tests',
                     'Registry → citation',
                     'registry',
+                  ],
+                  [
+                    'What is not sourced is declared — and measured',
+                    cutOnly
+                      ? `The three exclusions were not found in BISP’s published pages. On the cut-offs alone ${fmt(cutOnly.eligibleProfiles)} of 1,616 profiles are eligible; under this entry, ${fmt(published?.eligibleProfiles ?? 0)}. The exclusions decide ${fmt(cutOnly.eligibleProfiles - (published?.eligibleProfiles ?? 0))}`
+                      : 'The three exclusions were not found in BISP’s published pages; the registry says so wherever the rule is shown',
+                    cutOnly ? 'Drift → published vs cut-offs only' : 'Registry → where this stands',
+                    cutOnly ? 'drift' : 'registry',
                   ],
                   [
                     publishedLive ? 'Every decision is corroborated on chain' : 'The tape-out flow works, end to end',
@@ -279,6 +289,9 @@ export function Home({ health, go }: { health: Health | null; go: (p: Page, ...r
           )}{' '}
           And the PMT scoring formula itself is not published: this freezes the eligibility test, not the score.
         </p>
+        <div className="mt-4">
+          <SourcingNotice rule={published} rules={rules} go={go} />
+        </div>
         <div className="mt-3 flex flex-wrap gap-2 text-[11px]">
           {(['day1', 'day2', 'differential', 'chain-sweep', 'bisp', 'description-isolation'] as const).map((g) => {
             const run = gates[g];

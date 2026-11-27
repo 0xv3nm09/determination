@@ -50,8 +50,11 @@ describe('registry and evidence', () => {
     const r = json(await app.inject({ method: 'GET', url: '/api/registry' }));
     expect(r.published.ruleId).toBe(PUBLISHED);
     expect(r.published.label).toBe('PUBLISHED');
-    expect(r.published.citation).toMatch(/cut-off 32/);
-    expect(r.versions).toHaveLength(5);
+    expect(r.published.citation).toMatch(/cut-off score of 32/);
+    expect(r.versions).toHaveLength(6);
+    // the main entry says plainly where it stands against the publication
+    expect(r.published.caveat).toMatch(/were not found in BISP’s published pages/);
+    expect(r.versions.filter((v: { caveat: string | null }) => v.caveat)).toHaveLength(1);
     expect(r.versions.filter((v: { label: string }) => v.label === 'PUBLISHED')).toHaveLength(1);
     expect(r.integrity.ok).toBe(true);
     for (const v of r.versions) expect(v.circuit.status).toBe('compiled');
@@ -241,6 +244,17 @@ describe('housekeeping', () => {
     expect((await app.inject({ method: 'GET', url: '/api/circuits/not-an-address' })).statusCode).toBe(400);
     expect((await app.inject({ method: 'POST', url: '/api/circuits/0x123/scan' })).statusCode).toBe(400);
     expect(pinnedRead).not.toHaveBeenCalled();
+  });
+
+  it('never lets a browser keep a stale app shell', async () => {
+    // index.html names content-hashed assets; if it is cached, visitors run yesterday's UI against today's API
+    const shell = await app.inject({ method: 'GET', url: '/' });
+    expect(shell.headers['cache-control']).toBe('no-cache');
+    const asset = (shell.body.match(/assets\/index-[^"]+\.js/) ?? [])[0];
+    if (asset) {
+      const js = await app.inject({ method: 'GET', url: `/${asset}` });
+      expect(js.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    }
   });
 
   it('unknown API routes are a JSON 404, never the web app', async () => {

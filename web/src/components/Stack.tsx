@@ -3,6 +3,7 @@ import { Factory, Layers, Microchip, ShieldAlert, ShieldCheck } from 'lucide-rea
 import { OKLINK, PUBLISHED_RULE_ID, fmt, short, type Health } from '../lib/types';
 import { CopyBtn } from './CopyBtn';
 import { CircuitPill, Kicker, RuleLabelPill, StatusPill } from './StatusPill';
+import { SourcingNotice } from './SourcingNotice';
 
 export function StackPage({ health }: { health: Health | null }) {
   const rules = health?.rules ?? [];
@@ -71,7 +72,7 @@ export function StackPage({ health }: { health: Health | null }) {
               {rules.map((r) => (
                 <tr key={r.ruleId} className="border-t border-edge/50">
                   <td className="py-2 pr-4">
-                    <span className="font-mono">{r.ruleId}</span> <RuleLabelPill label={r.label} />
+                    <span className="font-mono">{r.ruleId}</span> <RuleLabelPill label={r.label} ruleId={r.ruleId} />
                   </td>
                   <td className="py-2 pr-4">
                     {r.circuit.status === 'live' ? (
@@ -104,6 +105,9 @@ export function StackPage({ health }: { health: Health | null }) {
             <span className="text-[11px] text-accent">citation and disclosures are on the Registry page</span>
           </div>
           <div className="mt-1 font-mono text-[13px] leading-relaxed text-accent-bright">{published.ruleText}</div>
+          <div className="mt-3">
+            <SourcingNotice rule={published} rules={rules} />
+          </div>
           <div className="mt-3 grid gap-x-8 gap-y-2 text-[12px] md:grid-cols-2">
             <div className="flex flex-wrap items-baseline gap-x-3 md:col-span-2">
               <span className="shrink-0 text-[11px] text-muted">pin order (fixed)</span>

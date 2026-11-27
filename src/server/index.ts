@@ -8,7 +8,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildApp, warmPlanQuote } from './app.js';
+import { buildApp, refreshHealth, warmPlanQuote } from './app.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const webDist = path.resolve(here, '../../web/dist');
@@ -22,6 +22,9 @@ try {
   const shown = HOST === '0.0.0.0' ? '127.0.0.1' : HOST;
   console.log(`determination api on http://${shown}:${PORT}${existsSync(webDist) ? ' (serving web/dist)' : ''}`);
   warmPlanQuote();
+  // keep the chain status warm so no visitor's request waits on the RPC
+  void refreshHealth();
+  setInterval(() => void refreshHealth(), 12_000).unref();
 } catch (e) {
   console.error(`determination api refused to start: ${(e as Error).message}`);
   process.exit(1);

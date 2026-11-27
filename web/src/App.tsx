@@ -100,6 +100,8 @@ export default function App() {
 
   const rules = h?.rules ?? [];
   const published = h?.registry;
+  /** nothing has answered yet — as distinct from an API that answered with a failure */
+  const connecting = h === null;
   const live = rules.filter((r) => r.circuit.status === 'live').length;
   const stale = !h?.ok && h?.stale !== undefined;
 
@@ -163,7 +165,7 @@ export default function App() {
 
       <main className="mx-auto max-w-7xl px-4 py-6">
         {page === 'home' && <Home health={h} go={go} />}
-        {page === 'verify' && <Verify key={params[0] ?? 'form'} initialRuleId={params[0] ?? null} rules={rules} />}
+        {page === 'verify' && <Verify key={params[0] ?? 'form'} initialRuleId={params[0] ?? null} rules={rules} connecting={connecting} />}
         {page === 'counterexamples' && <Counterexamples key={params[0] ?? PUBLISHED_RULE_ID} initialRuleId={params[0] ?? null} rules={rules} go={go} />}
         {page === 'drift' && (
           <Drift

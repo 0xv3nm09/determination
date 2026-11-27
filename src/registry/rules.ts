@@ -17,23 +17,30 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { NetlistRecord } from '../engine/netlist.js';
+import { evalCombinational, type NetlistRecord } from '../engine/netlist.js';
 import {
   compileBisp,
   BISP_NIN,
+  BISP_EXCLUSIONS,
   BISP_NOUT,
   BISP_THRESHOLDS,
   type BispVector,
+  type Exclusions,
   type Thresholds,
 } from '../rule/bisp.js';
+import { allValidVectors, bitsFromPacked } from '../rule/space.js';
 import {
   PUBLISHED_CITATION,
   PUBLISHED_CUTOFFS,
+  SOURCING_CAVEAT,
+  ruleCutOffsOnly,
   rulePublished,
   ruleWithCutoffs,
 } from '../description/bisp.js';
 
 export const PUBLISHED_RULE_ID = 'BISP-KAFAALAT-V2';
+/** The published cut-offs with no exclusions: what BISP's pages state and nothing else. */
+export const CUT_ONLY_RULE_ID = 'BISP-KAFAALAT-V2-CUTONLY';
 export const PINS =
   'pmt[0..6] lsb-first | disabledMember(7) | govtEmployee(8) | govtEmployeeSpouse(9) | largeLandholder(10)';
 
@@ -46,6 +53,8 @@ export interface RuleVersion {
   title: string;
   note: string;
   thresholds: Readonly<Thresholds>;
+  /** Which of the three exclusions this version applies */
+  exclusions: Readonly<Exclusions>;
   /** Required for PUBLISHED versions; always null for HYPOTHETICAL ones. */
   citation: string | null;
 }
@@ -60,10 +69,24 @@ export const RULE_VERSIONS: readonly RuleVersion[] = [
     ruleId: PUBLISHED_RULE_ID,
     family: 'BISP-KAFAALAT',
     label: 'PUBLISHED',
-    title: 'BISP Kafaalat as published — cut-off 32, relaxed to 37',
-    note: 'The published rule. Checked against a description written from the publication, with its own literals.',
+    title: 'BISP Kafaalat — the published cut-offs (32; 37 with a differently abled member) plus three exclusions from the build guide',
+    note: 'The registry’s main entry. Its cut-offs are BISP’s, verbatim; its three exclusions are not found in the publication.',
     thresholds: BISP_THRESHOLDS,
+    exclusions: BISP_EXCLUSIONS,
     citation: PUBLISHED_CITATION,
+  },
+  {
+    // What BISP's published pages state and nothing else. The three
+    // exclusions of the main entry were not found in the publication; this
+    // version is the rule without them, so the size of that gap is a number.
+    ruleId: 'BISP-KAFAALAT-V2-CUTONLY',
+    family: 'BISP-KAFAALAT',
+    label: 'HYPOTHETICAL',
+    title: 'The published cut-offs alone — no exclusions',
+    note: 'Exactly what BISP’s published pages state — the two PMT cut-offs and nothing else. A comparison version, not a published rule: the registry’s published entry is the one with the exclusions.',
+    thresholds: BISP_THRESHOLDS,
+    exclusions: { govtEmployee: false, govtEmployeeSpouse: false, largeLandholder: false },
+    citation: null,
   },
   {
     ruleId: 'BISP-KAFAALAT-V2-C30',
@@ -72,6 +95,7 @@ export const RULE_VERSIONS: readonly RuleVersion[] = [
     title: 'Standard cut-off tightened from 32 to 30',
     note: 'What-if compiled by this registry. Not BISP policy.',
     thresholds: { standard: 30, pwd: 37 },
+    exclusions: BISP_EXCLUSIONS,
     citation: null,
   },
   {
@@ -81,6 +105,7 @@ export const RULE_VERSIONS: readonly RuleVersion[] = [
     title: 'Standard cut-off widened from 32 to 35',
     note: 'What-if compiled by this registry. Not BISP policy.',
     thresholds: { standard: 35, pwd: 37 },
+    exclusions: BISP_EXCLUSIONS,
     citation: null,
   },
   {
@@ -90,6 +115,7 @@ export const RULE_VERSIONS: readonly RuleVersion[] = [
     title: 'PWD relaxation removed — cut-off 32 for every household',
     note: 'What-if compiled by this registry. Not BISP policy.',
     thresholds: { standard: 32, pwd: 32 },
+    exclusions: BISP_EXCLUSIONS,
     citation: null,
   },
   {
@@ -99,6 +125,7 @@ export const RULE_VERSIONS: readonly RuleVersion[] = [
     title: 'PWD cut-off widened from 37 to 40',
     note: 'What-if compiled by this registry. Not BISP policy.',
     thresholds: { standard: 32, pwd: 40 },
+    exclusions: BISP_EXCLUSIONS,
     citation: null,
   },
 ];
@@ -131,6 +158,10 @@ export interface CompiledRule {
   /** SHA-256 of the raw netlist bytes */
   netlistSha256: string;
   ruleText: string;
+  /** Plain statement of where this version stands against the publication */
+  caveat: string | null;
+  /** How many of the 1,616 valid profiles this circuit finds eligible */
+  eligibleProfiles: number;
   nIn: number;
   nOut: number;
   pins: string;
@@ -145,7 +176,7 @@ export interface CompiledRule {
   /** The independent checker for this version — never shares code with the compiler. */
   describe: (v: BispVector) => boolean;
   /** Where the checker's constants come from */
-  checkedAgainst: 'published-literal' | 'parameterised';
+  checkedAgainst: 'published-literal' | 'cut-offs-only-literal' | 'parameterised';
 }
 
 export class UnknownRuleError extends Error {}
@@ -154,11 +185,20 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '../..');
 const LIVE_FILE = process.env.LIVE_CIRCUITS_FILE ?? path.join(repoRoot, 'evidence/circuit-live.json');
 
-export function ruleText(t: Readonly<Thresholds>): string {
+const EXCLUSION_NAMES: { [K in keyof Exclusions]: string } = {
+  govtEmployee: 'govtEmployee',
+  govtEmployeeSpouse: 'govtEmployeeSpouse',
+  largeLandholder: 'largeLandholder',
+};
+
+export function ruleText(t: Readonly<Thresholds>, exclusions: Readonly<Exclusions> = BISP_EXCLUSIONS): string {
   const standard = `pmt ≤ ${t.standard}`;
   const income =
     t.pwd > t.standard ? `(${standard} ∨ (disabledMember ∧ pmt ≤ ${t.pwd}))` : standard;
-  return `eligible = ${income} ∧ ¬govtEmployee ∧ ¬govtEmployeeSpouse ∧ ¬largeLandholder`;
+  const applied = (Object.keys(EXCLUSION_NAMES) as (keyof Exclusions)[]).filter((k) => exclusions[k]);
+  return applied.length === 0
+    ? `eligible = ${income}`
+    : `eligible = ${income} ∧ ${applied.map((k) => `¬${EXCLUSION_NAMES[k]}`).join(' ∧ ')}`;
 }
 
 const sha256 = (b: Buffer) => createHash('sha256').update(b).digest('hex');
@@ -202,8 +242,9 @@ function compile(version: RuleVersion): CompiledRule {
   const hit = compiledCache.get(version.ruleId);
   if (hit) return hit;
 
-  const c = compileBisp(version.thresholds);
+  const c = compileBisp(version.thresholds, version.exclusions);
   const published = version.label === 'PUBLISHED';
+  const cutOnly = version.ruleId === CUT_ONLY_RULE_ID;
   const rule: CompiledRule = {
     ruleId: version.ruleId,
     label: version.label,
@@ -213,15 +254,19 @@ function compile(version: RuleVersion): CompiledRule {
     gateCount: c.gateCount,
     byteLength: c.byteLength,
     netlistSha256: sha256(Buffer.from(c.netlist.slice(2), 'hex')),
-    ruleText: ruleText(version.thresholds),
+    ruleText: ruleText(version.thresholds, version.exclusions),
+    caveat: published ? SOURCING_CAVEAT : null,
+    eligibleProfiles: allValidVectors().filter((x) => evalCombinational(c.records, BISP_NIN, BISP_NOUT, bitsFromPacked(x.vecHex, BISP_NIN))[0]).length,
     nIn: BISP_NIN,
     nOut: BISP_NOUT,
     pins: PINS,
     circuit: { status: 'compiled', processor: null, circuitId: null, record: null, problem: null },
     describe: published
       ? rulePublished
-      : (v) => ruleWithCutoffs(v, version.thresholds.standard, version.thresholds.pwd),
-    checkedAgainst: published ? 'published-literal' : 'parameterised',
+      : cutOnly
+        ? ruleCutOffsOnly
+        : (v) => ruleWithCutoffs(v, version.thresholds.standard, version.thresholds.pwd),
+    checkedAgainst: published ? 'published-literal' : cutOnly ? 'cut-offs-only-literal' : 'parameterised',
   };
   compiledCache.set(version.ruleId, rule);
   return rule;

@@ -1,24 +1,24 @@
 {
   "mode": "rehearsal-fork",
-  "ranAt": 1795690560259,
+  "ranAt": 1795758506770,
   "fork": "http://127.0.0.1:8546",
   "note": "REHEARSAL ONLY — local anvil fork. Nothing here exists on X Layer mainnet.",
   "deployment": {
-    "contract": "0x7761c29e3cb245641d2efff2108eaed4a55a306c",
-    "deployTx": "0xb2857f8a5b9690a7db606976399d4333bd403eecf469c50bd14ebe943a7ddf21",
-    "anchorer": "0xBE5dc3183BB81869b8c738D9C25D8C5B63479b1c"
+    "contract": "0x8364361d34a0be40028eb717b0bb3737e3d20484",
+    "deployTx": "0xf6048049486b9975ac2e31b3fef1bf48430d1be6205383196f761055c6a64c92",
+    "anchorer": "0xFa969febb5FecDe579357d03A0E6f4D8F1Cf424d"
   },
   "anchor": {
-    "seq": 7,
-    "root": "0x22d53522031dafd7ca6c3a1c6bfd63abc6e18dad2228325b29b889b291b584a6",
-    "tx": "0x16ca52e55cd448282202b40f61f3ebbc0a60075bb621aa7779d5a41a389725f9",
-    "blockNumber": "76917579"
+    "seq": 14,
+    "root": "0x598b74b973ad018fc04a99985d1e679d6b51510e905911e6ef22f9c8486eaafc",
+    "tx": "0xb619a798a67594740bffc28d65ddb144e62c3074ac7baec7e80e9159892984fb",
+    "blockNumber": "76917595"
   },
   "checks": [
     {
       "name": "server status: anchored root equals the locally recomputed head",
       "pass": true,
-      "detail": "seq #7, root 0x22d5352203…"
+      "detail": "seq #14, root 0x598b74b973…"
     },
     {
       "name": "re-anchoring the same seq is refused",
@@ -33,7 +33,7 @@
     {
       "name": "another anchorer's seq 1 does not disturb our sequence",
       "pass": true,
-      "detail": "our lastSeq is still 7"
+      "detail": "our lastSeq is still 14"
     },
     {
       "name": "the bogus anchor was accepted on chain (control)",
@@ -43,7 +43,7 @@
     {
       "name": "a wrong root on chain is reported as a MISMATCH",
       "pass": true,
-      "detail": "seq #7, root 0xababababab…"
+      "detail": "seq #14, root 0xababababab…"
     }
   ]
 }

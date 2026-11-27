@@ -94,7 +94,8 @@ describe('sweeps for every version, and ids that are never reused', () => {
   it('sweeps each hypothetical version against its parameterised reference', async () => {
     for (const v of RULE_VERSIONS) {
       const s = await runSweep(v.ruleId);
-      expect([s.ruleId, s.netlistAgrees, s.checkedAgainst]).toEqual([v.ruleId, 1616, v.label === 'PUBLISHED' ? 'published-literal' : 'parameterised']);
+      const expected = v.label === 'PUBLISHED' ? 'published-literal' : v.ruleId === 'BISP-KAFAALAT-V2-CUTONLY' ? 'cut-offs-only-literal' : 'parameterised';
+      expect([s.ruleId, s.netlistAgrees, s.checkedAgainst]).toEqual([v.ruleId, 1616, expected]);
     }
     // newest first: the five just-run sweeps, one per version
     expect(listSweeps().slice(0, RULE_VERSIONS.length).map((s) => s.ruleId)).toEqual(RULE_VERSIONS.map((v) => v.ruleId).reverse());

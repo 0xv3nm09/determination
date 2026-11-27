@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, ArrowRight, BadgeCheck, ChevronDown, Loader2, Play, RotateCcw, ScrollText } from 'lucide-react';
-import { PUBLISHED_RULE_ID, api, short, type RecomputeResult, type RuleView, type VerifyResult } from '../lib/types';
+import { PUBLISHED_RULE_ID, api, ruleOptionLabel, short, type RecomputeResult, type RuleView, type VerifyResult } from '../lib/types';
 import { replayCommands, type Replay } from '../lib/abi';
 import { CopyBtn } from './CopyBtn';
 import { CircuitPill, DecisionPill, RuleLabelPill, StatusPill } from './StatusPill';
@@ -20,7 +20,7 @@ const WITHHELD_BECAUSE: Record<string, string> = {
   netlist_mismatch: 'the bytes on chain are not this rule, so the circuit was never evaluated.',
 };
 
-export function Verify({ initialRuleId, rules }: { initialRuleId: string | null; rules: RuleView[] }) {
+export function Verify({ initialRuleId, rules, connecting }: { initialRuleId: string | null; rules: RuleView[]; connecting: boolean }) {
   // #verify/DET-… opens that receipt; #verify/<ruleId> pre-selects a version
   const openingReceipt = initialRuleId?.startsWith('DET-') ? initialRuleId : null;
   const [ruleId, setRuleId] = useState(openingReceipt ? PUBLISHED_RULE_ID : (initialRuleId ?? PUBLISHED_RULE_ID));
@@ -107,11 +107,11 @@ export function Verify({ initialRuleId, rules }: { initialRuleId: string | null;
               <select className="input !w-auto !py-1.5 text-[12px]" value={ruleId} onChange={(e) => setRuleId(e.target.value)} disabled={busy} aria-label="Rule version">
                 {rules.map((r) => (
                   <option key={r.ruleId} value={r.ruleId}>
-                    {r.label === 'PUBLISHED' ? 'BISP Kafaalat as published (32 / 37)' : `what-if — ${r.title}`}
+                    {ruleOptionLabel(r)}
                   </option>
                 ))}
               </select>
-              <RuleLabelPill label={rule?.label} />
+              <RuleLabelPill label={rule?.label} ruleId={rule?.ruleId} />
             </div>
           </div>
 
@@ -160,6 +160,11 @@ export function Verify({ initialRuleId, rules }: { initialRuleId: string | null;
             {busy ? <Loader2 size={15} className="animate-spin" /> : <ArrowRight size={15} />}
             {busy ? 'evaluating…' : 'Determine eligibility'}
           </button>
+          {!rule && (
+            <div className="mt-3 text-center text-[12px] text-muted" role="status">
+              {connecting ? <span className="animate-pulse-soft">connecting to X Layer…</span> : 'no rule versions were returned by the API'}
+            </div>
+          )}
           {err && (
             <div className="mt-3 flex items-start gap-2 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-[12px] text-danger" role="alert">
               <AlertTriangle size={14} className="mt-0.5 shrink-0" /> {err}
@@ -222,7 +227,7 @@ function Receipt({ res, rules }: { res: VerifyResult; rules: RuleView[] }) {
       <div className={`card card-gradient animate-fadeUp overflow-hidden px-6 py-6 ${res.decision === 'ELIGIBLE' ? 'border-ok/40' : res.decision === 'WITHHELD' ? 'border-amber/40' : 'border-danger/40'}`}>
         <div className="flex flex-wrap items-center gap-3">
           <DecisionPill decision={res.decision} />
-          <RuleLabelPill label={res.rule.label} />
+          <RuleLabelPill label={res.rule.label} ruleId={res.rule.ruleId} />
           <CircuitPill status={live ? 'live' : 'compiled'} />
         </div>
         {res.decision === 'WITHHELD' && (
@@ -337,7 +342,13 @@ function Receipt({ res, rules }: { res: VerifyResult; rules: RuleView[] }) {
           ]}
           copyable={['netlist sha-256']}
           links={[['Registry ↗', '#registry']]}
-          footer={res.rule.label === 'PUBLISHED' ? 'The published cut-offs, with their citation, are on the Registry page.' : 'A what-if compiled by this registry. Not BISP policy.'}
+          footer={
+            res.rule.label === 'PUBLISHED'
+              ? 'The cut-offs are BISP’s, verbatim. The three exclusions this entry also applies were not found in BISP’s published pages — see the Registry.'
+              : res.rule.ruleId === 'BISP-KAFAALAT-V2-CUTONLY'
+                ? 'The published cut-offs and nothing else — a comparison version, not a published rule.'
+                : 'A what-if compiled by this registry. Not BISP policy.'
+          }
         />
         <ReceiptCard
           title="Reproduce this yourself"

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Page } from '../App';
 import { ArrowRight, Download, GitCompareArrows, Link2, Loader2, Lock } from 'lucide-react';
-import { PUBLISHED_RULE_ID, api, fmt, short, type DriftResult, type RuleView } from '../lib/types';
+import { PUBLISHED_RULE_ID, api, fmt, ruleOptionLabel, short, type DriftResult, type RuleView } from '../lib/types';
 import { CopyBtn } from './CopyBtn';
 import { RuleLabelPill } from './StatusPill';
 
@@ -77,7 +77,7 @@ export function Drift({ initialFrom, initialTo, rules, go }: { initialFrom: stri
     >
       {rules.map((r) => (
         <option key={r.ruleId} value={r.ruleId}>
-          {r.label === 'PUBLISHED' ? 'PUBLISHED · as BISP publishes it (32 / 37)' : `what-if · ${r.title}`}
+          {ruleOptionLabel(r).replace('what-if —', 'what-if ·')}
         </option>
       ))}
     </select>
@@ -108,9 +108,9 @@ export function Drift({ initialFrom, initialTo, rules, go }: { initialFrom: stri
             {options('to')}
           </div>
           <div className="mb-1.5 flex flex-wrap gap-2">
-            <RuleLabelPill label={from?.label} />
+            <RuleLabelPill label={from?.label} ruleId={fromId} />
             <span className="text-[11px] text-muted">→</span>
-            <RuleLabelPill label={to?.label} />
+            <RuleLabelPill label={to?.label} ruleId={toId} />
           </div>
         </div>
       </div>

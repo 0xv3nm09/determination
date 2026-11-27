@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { BookOpen, ChevronDown, Cpu, FlaskConical, Loader2, ShieldAlert } from 'lucide-react';
 import type { Page } from '../App';
-import { PUBLISHED_RULE_ID, api, fmt, short, type Health, type RuleView, type TapeoutPlan } from '../lib/types';
+import { PUBLISHED_RULE_ID, api, fmt, ruleOptionLabel, short, type Health, type RuleView, type TapeoutPlan } from '../lib/types';
 import { decodeNetlist, describeGates } from '../lib/netlist';
 import { CopyBtn } from './CopyBtn';
 import { CircuitPill, Kicker, RuleLabelPill, StatusPill } from './StatusPill';
+import { SourcingNotice } from './SourcingNotice';
 
 const oklink = {
   address: (a: string) => `https://www.oklink.com/x-layer/address/${a}`,
@@ -42,7 +43,17 @@ export function Registry({ rules, health, go }: { rules: RuleView[]; health: Hea
   }, [rule?.ruleId, live]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!rule) {
-    return <div className="card px-6 py-10 text-center text-[13px] text-muted">Registry unavailable — the API could not be reached.</div>;
+    return (
+      <div className="card px-6 py-10 text-center text-[13px] text-muted" role="status">
+        {health === null ? (
+          <span className="animate-pulse-soft">connecting to X Layer…</span>
+        ) : health.ok === false ? (
+          'The API answered but the chain is unreachable — see the banner above.'
+        ) : (
+          'The API returned no rule versions.'
+        )}
+      </div>
+    );
   }
 
   const published = rule.label === 'PUBLISHED';
@@ -59,12 +70,17 @@ export function Registry({ rules, health, go }: { rules: RuleView[]; health: Hea
           <div className="flex flex-wrap items-center gap-3">
             <BookOpen size={18} className="text-accent" />
             <span className="font-display text-xl font-bold">{rule.ruleId}</span>
-            <RuleLabelPill label={rule.label} />
+            <RuleLabelPill label={rule.label} ruleId={rule.ruleId} />
           </div>
           <CircuitPill status={rule.circuit.status} />
         </div>
         <div className="mt-1 text-[13px] text-muted">{rule.title}</div>
         <div className="mt-4 font-mono text-[14px] leading-relaxed text-accent-bright">{rule.ruleText}</div>
+        {rule.caveat && (
+          <div className="mt-4">
+            <SourcingNotice rule={rule} rules={rules} go={go} />
+          </div>
+        )}
 
         {published ? (
           <div className="mt-4 rounded-lg border border-edge bg-bg/60 px-4 py-3">
@@ -85,7 +101,7 @@ export function Registry({ rules, health, go }: { rules: RuleView[]; health: Hea
           <select className="input !w-auto !py-1.5 text-[12px]" value={rule.ruleId} onChange={(e) => setRuleId(e.target.value)} aria-label="Rule version">
             {rules.map((r) => (
               <option key={r.ruleId} value={r.ruleId}>
-                {r.label === 'PUBLISHED' ? 'BISP Kafaalat as published (32 / 37)' : `what-if — ${r.title}`}
+                {ruleOptionLabel(r)}
               </option>
             ))}
           </select>
@@ -117,9 +133,9 @@ export function Registry({ rules, health, go }: { rules: RuleView[]; health: Hea
               {[
                 ['0–6', 'pmt[0..6]', 'PMT score, little-endian 7-bit field (0…100 valid)'],
                 ['7', 'disabledMember', rule.thresholds.pwd > rule.thresholds.standard ? `relaxes the cut-off to ${rule.thresholds.pwd}` : 'no effect under this version'],
-                ['8', 'govtEmployee', 'hard exclusion'],
-                ['9', 'govtEmployeeSpouse', 'hard exclusion'],
-                ['10', 'largeLandholder', 'hard exclusion'],
+                ['8', 'govtEmployee', rule.exclusions.govtEmployee ? (rule.caveat ? 'exclusion — not found in the publication' : 'exclusion') : 'not applied by this version'],
+                ['9', 'govtEmployeeSpouse', rule.exclusions.govtEmployeeSpouse ? (rule.caveat ? 'exclusion — not found in the publication' : 'exclusion') : 'not applied by this version'],
+                ['10', 'largeLandholder', rule.exclusions.largeLandholder ? (rule.caveat ? 'exclusion — not found in the publication' : 'exclusion') : 'not applied by this version'],
               ].map(([bit, pin, meaning]) => (
                 <tr key={pin} className="border-t border-edge/50">
                   <td className="py-2 text-accent">{bit}</td>
@@ -317,6 +333,7 @@ export function Registry({ rules, health, go }: { rules: RuleView[]; health: Hea
               <tr className="text-left text-[10px] uppercase tracking-[0.14em] text-muted">
                 <th className="px-4 py-2">rule</th>
                 <th className="px-4 py-2">cut-offs</th>
+                <th className="px-4 py-2">eligible of 1,616</th>
                 <th className="px-4 py-2">circuit</th>
                 <th className="px-4 py-2">netlist sha-256</th>
                 <th className="px-4 py-2">on chain</th>
@@ -337,6 +354,7 @@ export function Registry({ rules, health, go }: { rules: RuleView[]; health: Hea
                   <td className="px-4 py-2">
                     {r.thresholds.standard} / {r.thresholds.pwd}
                   </td>
+                  <td className="px-4 py-2">{fmt(r.eligibleProfiles)}</td>
                   <td className="px-4 py-2">
                     {r.gateCount} NAND
                   </td>

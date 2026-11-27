@@ -41,6 +41,20 @@ describe('policy drift — who moves when the cut-off moves', () => {
     }
   });
 
+  it('quantifies the three unsourced exclusions: they decide 497 of the 1,616 profiles', async () => {
+    const d = await computeDrift(V, 'BISP-KAFAALAT-V2-CUTONLY');
+    expect([d.gained, d.lost, d.unchanged]).toEqual([497, 0, 1119]);
+    expect(d.to.ruleText).toBe('eligible = (pmt ≤ 32 ∨ (disabledMember ∧ pmt ≤ 37))');
+    expect(d.to.label).toBe('HYPOTHETICAL');
+    // every profile the exclusions touch is, by the cut-offs alone, eligible
+    for (const m of d.moved) expect([m.fromOut, m.toOut]).toEqual([0, 1]);
+    expect(d.moved.filter((m) => m.govtEmployee)).toHaveLength(284);
+    expect(d.moved.filter((m) => m.govtEmployeeSpouse)).toHaveLength(284);
+    expect(d.moved.filter((m) => m.largeLandholder)).toHaveLength(284);
+    // a disabled household inside the PWD window loses out too
+    expect(d.moved.some((m) => m.disabledMember === 1 && m.pmt === 37)).toBe(true);
+  });
+
   it('is symmetric and complete', async () => {
     const forward = await computeDrift(V, PWD40);
     const back = await computeDrift(PWD40, V);
@@ -65,7 +79,7 @@ describe('policy drift — who moves when the cut-off moves', () => {
   it('keeps the labels of both versions attached to the finding', async () => {
     const d = await computeDrift(V, C30);
     expect(d.from.label).toBe('PUBLISHED');
-    expect(d.from.citation).toMatch(/cut-off 32/);
+    expect(d.from.citation).toMatch(/cut-off score of 32/);
     expect(d.to.label).toBe('HYPOTHETICAL');
     expect(d.to.citation).toBeNull();
     expect(d.from.thresholds).toEqual({ standard: 32, pwd: 37 });

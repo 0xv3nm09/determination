@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Download, FlaskConical, Loader2, Play, ShieldAlert, ShieldCheck } from 'lucide-react';
 import type { Page } from '../App';
-import { PUBLISHED_RULE_ID, api, fmt, type CounterexampleRow, type RuleView, type SweepSummary } from '../lib/types';
+import { PUBLISHED_RULE_ID, api, fmt, ruleOptionLabel, type CounterexampleRow, type RuleView, type SweepSummary } from '../lib/types';
 import { CopyBtn } from './CopyBtn';
 import { RuleLabelPill, RowStatusPill } from './StatusPill';
+import { SourcingNotice } from './SourcingNotice';
 
 type Filter = 'disagreement' | 'chain_unavailable' | 'all';
 
@@ -112,11 +113,11 @@ export function Counterexamples({ initialRuleId, rules, go }: { initialRuleId: s
           <select className="input !w-auto !py-1.5 text-[12px]" value={ruleId} onChange={(e) => setRuleId(e.target.value)} aria-label="Rule version">
             {rules.map((r) => (
               <option key={r.ruleId} value={r.ruleId}>
-                {r.label === 'PUBLISHED' ? 'BISP Kafaalat as published (32 / 37)' : `what-if — ${r.title}`}
+                {ruleOptionLabel(r)}
               </option>
             ))}
           </select>
-          <RuleLabelPill label={rule?.label} />
+          <RuleLabelPill label={rule?.label} ruleId={rule?.ruleId} />
           <span className="ml-auto flex rounded-lg border border-edge bg-raised p-0.5">
             {FILTERS.map((f) => (
               <button
@@ -155,6 +156,8 @@ export function Counterexamples({ initialRuleId, rules, go }: { initialRuleId: s
           />
         </div>
       )}
+
+      {rule?.caveat && <SourcingNotice rule={rule} rules={rules} go={go} />}
 
       {summary && (
         <div className="card px-5 py-4 text-[12px] leading-relaxed text-muted">
