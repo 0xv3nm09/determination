@@ -103,8 +103,8 @@ export function Census({ initialProcessor, initialCircuitId }: { initialProcesso
             <span>{rows.length ? `${fmt(rows.length)} circuits cached` : 'circuits'}</span>
             <span>this is the corpus the differential gate tests the engine against</span>
           </div>
-          <div className="max-h-[560px] overflow-y-auto">
-            <table className="w-full text-[12px]">
+          <div className="max-h-[560px] overflow-auto">
+            <table className="w-full min-w-[560px] text-[12px]">
               <thead className="sticky top-0 bg-raised">
                 <tr className="text-left text-[10px] uppercase tracking-[0.14em] text-muted">
                   <th className="px-4 py-2">id</th>

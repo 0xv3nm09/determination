@@ -98,7 +98,7 @@ export function Registry({ rules, health, go }: { rules: RuleView[]; health: Hea
         )}
 
         <div className="mt-3 flex flex-wrap items-center gap-3 text-[12px]">
-          <select className="input !w-auto !py-1.5 text-[12px]" value={rule.ruleId} onChange={(e) => setRuleId(e.target.value)} aria-label="Rule version">
+          <select className="input w-full sm:!w-auto !py-1.5 text-[12px]" value={rule.ruleId} onChange={(e) => setRuleId(e.target.value)} aria-label="Rule version">
             {rules.map((r) => (
               <option key={r.ruleId} value={r.ruleId}>
                 {ruleOptionLabel(r)}
@@ -182,7 +182,7 @@ export function Registry({ rules, health, go }: { rules: RuleView[]; health: Hea
         </div>
 
         {live ? (
-          <div className="mt-3 grid gap-5 md:grid-cols-2 text-[12px]">
+          <div className="mt-3 grid min-w-0 gap-5 text-[12px] md:grid-cols-2">
             <div>
               <Row k="processor" v={short(rule.circuit.processor ?? '', 14)} copy={rule.circuit.processor ?? undefined} link={rule.circuit.processor ? oklink.address(rule.circuit.processor) : undefined} />
               <Row k="circuit id" v={rule.circuit.circuitId !== null ? `#${rule.circuit.circuitId}` : '—'} />
@@ -202,9 +202,9 @@ export function Registry({ rules, health, go }: { rules: RuleView[]; health: Hea
             </div>
           </div>
         ) : (
-          <div className="mt-3 grid gap-5 md:grid-cols-2">
-            <div>
-              <div className="kicker mb-2 text-[10px]">Tape-out — quoted live from X Layer, nothing signed</div>
+          <div className="mt-3 grid min-w-0 gap-5 text-[12px] md:grid-cols-2">
+            <div className="min-w-0">
+              <div className="kicker mb-2 break-words text-[10px]">Tape-out — quoted live from X Layer, nothing signed</div>
               {!plan ? (
                 <div className="flex items-center gap-2 text-[12px] text-muted">
                   <Loader2 size={13} className="animate-spin" /> reading fees…
@@ -231,8 +231,8 @@ export function Registry({ rules, health, go }: { rules: RuleView[]; health: Hea
                 </>
               )}
             </div>
-            <div>
-              <div className="kicker mb-2 text-[10px]">The two unsigned transactions</div>
+            <div className="min-w-0">
+              <div className="kicker mb-2 break-words text-[10px]">The two unsigned transactions</div>
               {quote &&
                 quote.steps.map((s) => (
                   <div key={s.step} className="mb-2 rounded-lg border border-edge bg-bg/60 px-3 py-2">
@@ -417,7 +417,7 @@ function Row({ k, v, copy, link }: { k: string; v: string; copy?: string; link?:
       <span className="flex min-w-0 items-center gap-1.5">
         {copy && <CopyBtn value={copy} />}
         {link && (
-          <a className="text-[10px] text-accent hover:underline" href={link} target="_blank" rel="noreferrer">
+          <a className="whitespace-nowrap text-[10px] text-accent hover:underline" href={link} target="_blank" rel="noreferrer">
             OKLink ↗
           </a>
         )}

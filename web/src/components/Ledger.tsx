@@ -83,7 +83,7 @@ export function Ledger({ focusSeq, health }: { focusSeq: string | null; health: 
                 {short(anchor.anchoredRoot, 12)} <CopyBtn value={anchor.anchoredRoot ?? ''} />
               </span>
               {anchor.contract && (
-                <a className="text-[11px] text-accent hover:underline" href={OKLINK.address(anchor.contract)} target="_blank" rel="noreferrer">
+                <a className="whitespace-nowrap text-[11px] text-accent hover:underline" href={OKLINK.address(anchor.contract)} target="_blank" rel="noreferrer">
                   contract on OKLink ↗
                 </a>
               )}
@@ -265,11 +265,11 @@ function KV({ k, v, copy, link, linkLabel }: { k: string; v: string; copy?: stri
         {copyValue && <CopyBtn value={copyValue} />}
         {link &&
           (link.startsWith('#') ? (
-            <a className="text-[10px] text-accent hover:underline" href={link}>
+            <a className="whitespace-nowrap text-[10px] text-accent hover:underline" href={link}>
               {linkLabel ?? 'open ↗'}
             </a>
           ) : (
-            <a className="text-[10px] text-accent hover:underline" href={link} target="_blank" rel="noreferrer">
+            <a className="whitespace-nowrap text-[10px] text-accent hover:underline" href={link} target="_blank" rel="noreferrer">
               {linkLabel ?? 'OKLink ↗'}
             </a>
           ))}

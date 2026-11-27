@@ -108,7 +108,7 @@ export default function App() {
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-40 border-b border-edge bg-raised/90 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl flex-nowrap items-center gap-2 overflow-x-auto px-4 py-2.5">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-2 px-4 py-2.5 md:flex-nowrap md:overflow-x-auto">
           <button className="flex shrink-0 items-center gap-2 whitespace-nowrap" onClick={() => go('home')}>
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-accent to-blue text-bg shadow-glow">
               <CircuitBoard size={17} />
@@ -119,19 +119,19 @@ export default function App() {
             <span className="hidden whitespace-nowrap text-[11px] text-muted 2xl:inline">the rule is hardware</span>
           </button>
 
-          <nav className="ml-auto flex flex-nowrap items-center gap-1" aria-label="Pages">
+          <nav className="flex flex-wrap items-center gap-1 md:ml-auto md:flex-nowrap" aria-label="Pages">
             {(Object.keys(PAGES) as Page[]).map((p) => (
               <NavBtn key={p} active={page === p} onClick={() => go(p)} label={PAGES[p]} icon={ICONS[p]} />
             ))}
           </nav>
 
           {h?.processor?.drift.changed && (
-            <span className="ml-1 hidden shrink-0 whitespace-nowrap rounded-full border border-amber/40 bg-amber/15 px-2.5 py-1 text-[10px] font-bold text-amber 2xl:inline">
+            <span className="ml-1 hidden shrink-0 whitespace-nowrap rounded-full border border-amber/40 bg-amber/15 px-2.5 py-1 text-[10px] font-bold text-amber xl:inline">
               IMPL DRIFT
             </span>
           )}
           {h?.ok && (
-            <span className="ml-1 hidden shrink-0 whitespace-nowrap rounded-full border border-edge bg-surface px-2.5 py-1 text-[10px] text-muted 2xl:inline">
+            <span className="ml-1 hidden shrink-0 whitespace-nowrap rounded-full border border-edge bg-surface px-2.5 py-1 text-[10px] text-muted xl:inline">
               X Layer <b className="text-slate-200">{h.chainId}</b> ·{' '}
               {live > 0 ? (
                 <span className="text-ok">{live} circuit{live === 1 ? '' : 's'} live</span>

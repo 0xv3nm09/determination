@@ -70,7 +70,7 @@ export function Drift({ initialFrom, initialTo, rules, go }: { initialFrom: stri
 
   const options = (role: 'from' | 'to') => (
     <select
-      className="input !w-auto text-[12px]"
+      className="input w-full min-w-0 text-[12px] sm:w-auto"
       value={role === 'from' ? fromId : toId}
       onChange={(e) => pick(e.target.value, role)}
       aria-label={role === 'from' ? 'From version' : 'To version'}

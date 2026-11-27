@@ -105,7 +105,7 @@ export function Verify({ initialRuleId, rules, connecting }: { initialRuleId: st
           <div className="mb-4">
             <div className="mb-1.5 text-[11px] font-semibold text-muted">Rule version</div>
             <div className="flex flex-wrap items-center gap-2">
-              <select className="input !w-auto !py-1.5 text-[12px]" value={ruleId} onChange={(e) => setRuleId(e.target.value)} disabled={busy} aria-label="Rule version">
+              <select className="input w-full !py-1.5 text-[12px]" value={ruleId} onChange={(e) => setRuleId(e.target.value)} disabled={busy} aria-label="Rule version">
                 {rules.map((r) => (
                   <option key={r.ruleId} value={r.ruleId}>
                     {ruleOptionLabel(r)}

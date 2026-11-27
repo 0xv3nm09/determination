@@ -79,7 +79,7 @@ export function StackPage({ health }: { health: Health | null }) {
                       <span className="font-mono text-ok">
                         #{r.circuit.circuitId} <CopyBtn value={r.circuit.processor ?? ''} />{' '}
                         {r.circuit.tapeoutTx && (
-                          <a className="text-[10px] text-accent hover:underline" href={OKLINK.tx(r.circuit.tapeoutTx)} target="_blank" rel="noreferrer">
+                          <a className="whitespace-nowrap text-[10px] text-accent hover:underline" href={OKLINK.tx(r.circuit.tapeoutTx)} target="_blank" rel="noreferrer">
                             tx ↗
                           </a>
                         )}
@@ -108,7 +108,7 @@ export function StackPage({ health }: { health: Health | null }) {
           <div className="mt-3">
             <SourcingNotice rule={published} rules={rules} />
           </div>
-          <div className="mt-3 grid gap-x-8 gap-y-2 text-[12px] md:grid-cols-2">
+          <div className="mt-3 grid min-w-0 gap-x-8 gap-y-2 text-[12px] [&>*]:min-w-0 md:grid-cols-2">
             <div className="flex flex-wrap items-baseline gap-x-3 md:col-span-2">
               <span className="shrink-0 text-[11px] text-muted">pin order (fixed)</span>
               <span className="min-w-0 break-words font-mono text-[11px] text-ink">{published.pins}</span>
@@ -183,7 +183,7 @@ function Row({ k, v, copy, link }: { k: string; v: string; copy?: string; link?:
       <span className="flex min-w-0 items-center gap-1.5">
         {copy && <CopyBtn value={copy} />}
         {link && (
-          <a className="text-[10px] text-accent hover:underline" href={link} target="_blank" rel="noreferrer">
+          <a className="whitespace-nowrap text-[10px] text-accent hover:underline" href={link} target="_blank" rel="noreferrer">
             OKLink ↗
           </a>
         )}

@@ -112,7 +112,7 @@ export function Counterexamples({ initialRuleId, rules, go }: { initialRuleId: s
         </div>
 
         <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-edge/60 pt-3">
-          <select className="input !w-auto !py-1.5 text-[12px]" value={ruleId} onChange={(e) => setRuleId(e.target.value)} aria-label="Rule version">
+          <select className="input w-full sm:!w-auto !py-1.5 text-[12px]" value={ruleId} onChange={(e) => setRuleId(e.target.value)} aria-label="Rule version">
             {rules.map((r) => (
               <option key={r.ruleId} value={r.ruleId}>
                 {ruleOptionLabel(r)}
