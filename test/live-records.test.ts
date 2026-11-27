@@ -90,6 +90,30 @@ describe('live circuit records', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(rules.getRule('BISP-KAFAALAT-V2').circuit.status).toBe('live');
   });
+
+  it('stops calling a rule live when its record is withdrawn', async () => {
+    // The compiled rule is cached and listRules() mutates it in place, so a
+    // rule that went live must go back to compiled when its record goes
+    // away — within the same module instance, with the cache still warm.
+    const dir = mkdtempSync(path.join(process.env.DATA_DIR!, 'live-'));
+    const file = path.join(dir, 'circuit-live.json');
+    writeFileSync(file, JSON.stringify([record({})]));
+    process.env.LIVE_CIRCUITS_FILE = file;
+    vi.resetModules();
+    const rules = await import('../src/registry/rules.js');
+    expect(rules.getRule('BISP-KAFAALAT-V2').circuit.status).toBe('live');
+    writeFileSync(file, JSON.stringify([]));
+    // mtime granularity: make sure the file is seen as changed
+    await new Promise((r) => setTimeout(r, 20));
+    expect(rules.getRule('BISP-KAFAALAT-V2').circuit).toMatchObject({
+      status: 'compiled',
+      processor: null,
+      circuitId: null,
+      record: null,
+      problem: null,
+    });
+    expect(rules.listRules().every((r) => r.circuit.status === 'compiled')).toBe(true);
+  });
 });
 
 describe('anchor deployment records', () => {

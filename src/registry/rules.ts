@@ -299,7 +299,14 @@ export function listRules(): CompiledRule[] {
   return RULE_VERSIONS.map((version) => {
     const rule = compile(version);
     const rec = live.get(version.ruleId);
-    if (!rec) return rule;
+    if (!rec) {
+      // `compile()` caches this object and this function mutates it, so a
+      // previous call may have marked it live. With no record now it is not
+      // live: reset it, so a removed or rejected evidence file can never
+      // leave a stale 'live' status behind on a cached rule.
+      rule.circuit = { status: 'compiled', processor: null, circuitId: null, record: null, problem: null };
+      return rule;
+    }
     // A live record is only honoured if the circuit on record is THESE bytes.
     const sameBytes = rec.netlistSha256 === rule.netlistSha256;
     rule.circuit = sameBytes
