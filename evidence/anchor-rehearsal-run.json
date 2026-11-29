@@ -1,19 +1,36 @@
 {
   "mode": "rehearsal-fork",
-  "ranAt": 1795760118062,
+  "ranAt": 1795979324566,
   "fork": "http://127.0.0.1:8546",
   "note": "REHEARSAL ONLY — local anvil fork. Nothing here exists on X Layer mainnet.",
   "deployment": {
-    "contract": "0xc520f9587c1569f95e5683431aea8b0573c2b278",
-    "deployTx": "0x3f3a4c1cd5977fd43d5e37114b414123785d8e28bfe1a7975ae8b6906b1aa146",
-    "anchorer": "0x608c922a0a65C21bD7018D65fc71afBE2F4fDC3D"
+    "contract": "0x8204da836ed8db0b4dd5c86ba04222124b37de2a",
+    "deployTx": "0x76ac73f49409b9df709bd0a733f707bebe9cfd978773fc6a8c62d1a6437a51ad",
+    "anchorer": "0x6cf5DB1168691974A8569E86CC1Fe7E5E3F02f6f"
   },
   "anchor": {
     "seq": 21,
     "root": "0xbf4a143a8dbf05fae3642109c10287e3e208ca5457154f42c9616f1b372140c4",
-    "tx": "0xdfeb80c7d296de59e2c490fe94924ef22ea2e38c25839fd071fcd3b7cc1d30ad",
-    "blockNumber": "76917615"
+    "tx": "0xf3738b24cd0f843ced52be2ceb20f36d7c1c0d2b97a2677d042d44331dc65bdb",
+    "blockNumber": "76917619"
   },
+  "attestations": [
+    {
+      "kind": "sweep.v1",
+      "root": "0x85e1bc86f3fb12cdda02d43ddc809613ca2a773f0f3c8fb01d301c0d78738c2e",
+      "tx": "0xea90152fa5ada4e273b36c5ceee37b12f7928c71f128f1f316fc7d073d343917"
+    },
+    {
+      "kind": "drift.v1",
+      "root": "0x4ba4c3e9d3ef2214178eb27fecfb67bc1cf16751d71a436f60dbf1c84b699b3f",
+      "tx": "0xabc92fb0f50146afe051238661a51b78ac4fcf633ed26dd5cfa65925a9fdfbf6"
+    },
+    {
+      "kind": "gates.v1",
+      "root": "0x058ffe21688a5676c416e5472df566bdd4b420964c287c3d6445317200a92c35",
+      "tx": "0x7eaf909e13a7f796832345be97934e2deedf3f9d462e8dfcecadec2cebdafc6d"
+    }
+  ],
   "checks": [
     {
       "name": "server status: anchored root equals the locally recomputed head",
@@ -44,6 +61,21 @@
       "name": "a wrong root on chain is reported as a MISMATCH",
       "pass": true,
       "detail": "seq #21, root 0xababababab…"
+    },
+    {
+      "name": "all three findings are attested on chain",
+      "pass": true,
+      "detail": "kinds on chain: sweep.v1, drift.v1, gates.v1"
+    },
+    {
+      "name": "attested roots equal the locally computed roots",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "no stray root can be confused with a finding",
+      "pass": true,
+      "detail": ""
     }
   ]
 }

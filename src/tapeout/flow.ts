@@ -36,6 +36,13 @@ export interface TapeoutContext {
   rule: CompiledRule;
   processor: Hex;
   log?: (msg: string) => void;
+  /**
+   * Override for the sweep's local comparison leg. Used by the composed
+   * REF circuit, whose bytes cannot be evaluated locally (the engine
+   * refuses REF): the comparison then runs against the FLAT rule's local
+   * evaluation, which is the function the composed circuit must equal.
+   */
+  localEval?: (vecHex: `0x${string}`) => `0x${string}`;
 }
 
 export interface TapeoutOutcome {
@@ -183,10 +190,11 @@ export async function executeTapeout(ctx: TapeoutContext): Promise<TapeoutOutcom
   const vectors = allValidVectors();
   log(`evaluating all ${vectors.length} vectors on chain at block ${head.number}…`);
   const sweep = await evalVectorsOnChain({ client: publicClient, processor, circuitId, vectors: vectors.map((x) => x.vecHex), blockHash: head.hash });
+  const localEval = ctx.localEval ?? ((vecHex: `0x${string}`) => evalBytes(rule.records, rule.nIn, rule.nOut, vecHex));
   let chainAgrees = 0;
   vectors.forEach((x, i) => {
     const out = sweep.outputs[i];
-    if (out != null && out.toLowerCase() === evalBytes(rule.records, rule.nIn, rule.nOut, x.vecHex).toLowerCase()) chainAgrees++;
+    if (out != null && out.toLowerCase() === localEval(x.vecHex).toLowerCase()) chainAgrees++;
   });
   log(`on-chain evaluation: ${chainAgrees}/${vectors.length} agree with the local engine (${sweep.failed} unanswered)`);
   const balanceAfter = (await publicClient.readContract({

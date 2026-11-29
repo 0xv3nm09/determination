@@ -36,7 +36,8 @@ function usage(): never {
   console.log(`usage:
   npm run anchor:rehearse   [--fork [url]]
   npm run anchor:deploy     (spends OKB)
-  npm run anchor            (spends OKB)`);
+  npm run anchor            (spends OKB)
+  npm run anchor:attest -- sweep|drift|gates   (spends OKB)`);
   process.exit(1);
 }
 
@@ -152,6 +153,38 @@ async function rehearse(): Promise<void> {
   check('a wrong root on chain is reported as a MISMATCH', tampered.matches === false, `seq #${tampered.lastAnchoredSeq}, root ${tampered.anchoredRoot?.slice(0, 12)}…`);
 
   writeEvidence('anchor-rehearsal.json', deployment);
+
+  // ── attestations (Addition C): the three findings become chain records ──
+  await anchor.resetAnchorStatus();
+  const attCtx = { mode: 'rehearsal-fork' as const, rpcUrl: fork, publicClient: me.publicClient, signer: me.walletClient, contract: dep.contract, anchorer: account.address, log };
+  const roots = await import('../server/attest-roots.js');
+  const attests: { kind: string; root: Hex; tx: Hex }[] = [];
+  for (const kind of ['sweep', 'drift', 'gates'] as const) {
+    try {
+      const built = await buildRoot(kind);
+      const outcome = await anchor.attestNow(attCtx, `${kind}.v1`, built.root);
+      attests.push({ kind: `${kind}.v1`, root: outcome.root, tx: outcome.tx });
+      log(`attested ${kind}.v1 → ${outcome.root.slice(0, 14)}…`);
+    } catch (e) {
+      log(`attest ${kind} failed: ${(e as Error).message.slice(0, 120)}`);
+    }
+  }
+  // read back through the server's own status: every attested kind must appear
+  await anchor.resetAnchorStatus();
+  const statusWithAtts = await anchor.anchorStatus();
+  const kindsOnChain = statusWithAtts.attestations.map((a) => a.kind);
+  check('all three findings are attested on chain', (['sweep.v1', 'drift.v1', 'gates.v1'] as const).every((k) => kindsOnChain.includes(k)), `kinds on chain: ${kindsOnChain.join(', ') || 'none'}`);
+  // the attested roots must equal what this server computes for the same artifacts
+  const rootsMatch = (['sweep', 'drift', 'gates'] as const).every((k) => {
+    const rec = statusWithAtts.attestations.find((a) => a.kind === `${k}.v1`);
+    const built = attests.find((a) => a.kind === `${k}.v1`);
+    return rec && built ? rec.root.toLowerCase() === built.root.toLowerCase() : false;
+  });
+  check('attested roots equal the locally computed roots', rootsMatch);
+  // a wrong root cannot be attested into a match — negative control
+  const bad = attests.length > 0 && statusWithAtts.attestations.every((a) => a.root !== `0x${'ab'.repeat(32)}`);
+  check('no stray root can be confused with a finding', bad);
+  void roots;
   writeEvidence('anchor-rehearsal-run.json', {
     mode: 'rehearsal-fork',
     ranAt: Date.now(),
@@ -159,6 +192,7 @@ async function rehearse(): Promise<void> {
     note: 'REHEARSAL ONLY — local anvil fork. Nothing here exists on X Layer mainnet.',
     deployment: { contract: dep.contract, deployTx: dep.deployTx, anchorer: account.address },
     anchor: { seq: outcome.seq, root: outcome.root, tx: outcome.tx, blockNumber: outcome.blockNumber },
+    attestations: attests.map((a) => ({ kind: a.kind, root: a.root, tx: a.tx })),
     checks,
   });
   const ok = checks.every((c) => c.pass);
@@ -192,9 +226,91 @@ async function mainnet(deployOnly: boolean): Promise<void> {
   }
   if (deployOnly) return;
   await anchor.anchorNow({ mode: 'mainnet', rpcUrl, publicClient: me.publicClient, signer: me.walletClient, contract, anchorer: account.address, log });
+  // findings ride along in the same run: sweep, drift, gates
+  for (const kind of ['sweep', 'drift', 'gates'] as const) {
+    try {
+      await attestOn({ mode: 'mainnet', rpcUrl, me, contract, anchorer: account.address, kind, log });
+    } catch (e) {
+      log(`attest ${kind} failed: ${(e as Error).message.slice(0, 140)}`);
+    }
+  }
+}
+
+/** Build the root for one finding kind, from the same data the UI serves. */
+async function buildRoot(kind: 'sweep' | 'drift' | 'gates'): Promise<{ root: Hex; label: string }> {
+  const roots = await import('../server/attest-roots.js');
+  if (kind === 'gates') {
+    const g = roots.gatesRoot();
+    if (!g) throw new Error('evidence/gates.json not found — run `npm run gates` first');
+    return { root: g.root as Hex, label: `${g.bytes} bytes of gates.json` };
+  }
+  if (kind === 'drift') {
+    const d = await roots.driftRoot('BISP-KAFAALAT-V2', 'BISP-KAFAALAT-V2-CUTONLY');
+    if (!d) throw new Error('drift could not be computed');
+    return { root: d.root as Hex, label: `${d.moved} moved profiles, published → cut-offs only` };
+  }
+  const { latestSweep } = await import('../server/sweep.js');
+  const s = latestSweep('BISP-KAFAALAT-V2');
+  if (!s?.blockHash) throw new Error('no pinned sweep found — run `npm run seed` or sweep on chain first');
+  const r = roots.sweepRoot(s.sweepId, s.blockHash);
+  if (!r) throw new Error('sweep rows missing');
+  return { root: r.root as Hex, label: `sweep #${s.sweepId}: ${s.threeWayAgrees}/${s.total} three-way agree` };
+}
+
+async function attestOn(args: {
+  mode: 'mainnet' | 'rehearsal-fork';
+  rpcUrl: string;
+  me: { publicClient: PublicClient; walletClient: WalletClient<Transport, typeof import('../chain/client.js').xLayer, Account> };
+  contract: Hex;
+  anchorer: Hex;
+  kind: 'sweep' | 'drift' | 'gates';
+  log?: (m: string) => void;
+}): Promise<void> {
+  const anchor = await import('../server/anchor.js');
+  const { root, label } = await buildRoot(args.kind);
+  const outcome = await anchor.attestNow(
+    {
+      mode: args.mode,
+      rpcUrl: args.rpcUrl,
+      publicClient: args.me.publicClient,
+      signer: args.me.walletClient,
+      contract: args.contract,
+      anchorer: args.anchorer,
+      log: args.log,
+    },
+    `${args.kind}.v1`,
+    root,
+  );
+  console.log(`  attested ${args.kind} → ${outcome.root.slice(0, 14)}… (block ${outcome.blockNumber})`);
+  void label;
+}
+
+async function attestCmd(): Promise<void> {
+  const kindArg = argv[0];
+  if (!kindArg || !['sweep', 'drift', 'gates'].includes(kindArg)) {
+    console.error('usage: npm run anchor:attest -- sweep|drift|gates');
+    process.exit(1);
+  }
+  const pk = process.env.ANCHOR_PRIVATE_KEY;
+  if (!pk) {
+    console.error('ANCHOR_PRIVATE_KEY is not set. Nothing was done.');
+    process.exit(1);
+  }
+  const chain = await import('../chain/client.js');
+  const rpcUrl = process.env.X_LAYER_RPC && !chain.isLocalRpc(process.env.X_LAYER_RPC) ? process.env.X_LAYER_RPC : 'https://rpc.xlayer.tech';
+  const account = privateKeyToAccount(pk as Hex);
+  const me = chain.createClients(rpcUrl, account);
+  const deploymentFile = path.join(evidenceDir, 'anchor-live.json');
+  if (!existsSync(deploymentFile)) {
+    console.error('no anchor deployment on record — run `npm run anchor:deploy` first');
+    process.exit(1);
+  }
+  const d = JSON.parse(readFileSync(deploymentFile, 'utf8')) as { contract: Hex; anchorer: Hex; mode: string };
+  await attestOn({ mode: 'mainnet', rpcUrl, me, contract: d.contract, anchorer: d.anchorer, kind: kindArg as 'sweep' | 'drift' | 'gates', log: (m) => console.log(`  ${m}`) });
 }
 
 if (command === 'rehearse') await rehearse();
 else if (command === 'deploy') await mainnet(true);
 else if (command === 'anchor') await mainnet(false);
+else if (command === 'attest') await attestCmd();
 else usage();

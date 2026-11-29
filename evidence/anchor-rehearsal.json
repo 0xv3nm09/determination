@@ -1,10 +1,10 @@
 {
-  "contract": "0xc520f9587c1569f95e5683431aea8b0573c2b278",
-  "deployTx": "0x3f3a4c1cd5977fd43d5e37114b414123785d8e28bfe1a7975ae8b6906b1aa146",
-  "blockHash": "0x1144572847c48e8d3d7a3d867c2b28c5c6eecde300a426d7bfc81df9f96da461",
-  "blockNumber": "76917614",
+  "contract": "0x8204da836ed8db0b4dd5c86ba04222124b37de2a",
+  "deployTx": "0x76ac73f49409b9df709bd0a733f707bebe9cfd978773fc6a8c62d1a6437a51ad",
+  "blockHash": "0x9b44e7f2d4125d2e4468af8008e80e0dca1a54f0095e07d0017746f31fb498f3",
+  "blockNumber": "76917618",
   "mode": "rehearsal-fork",
   "chainId": 196,
-  "anchorer": "0x608c922a0a65C21bD7018D65fc71afBE2F4fDC3D",
-  "deployedAt": 1795760117075
+  "anchorer": "0x6cf5DB1168691974A8569E86CC1Fe7E5E3F02f6f",
+  "deployedAt": 1795979322368
 }

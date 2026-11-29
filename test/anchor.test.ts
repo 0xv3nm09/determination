@@ -27,8 +27,8 @@ describe('the LedgerAnchor artifact', () => {
 
   it('exposes exactly anchor, lastSeq and rootAt', () => {
     const fns = artifact.abi.filter((x) => x.type === 'function').map((x) => x.name).sort();
-    expect(fns).toEqual(['anchor', 'lastSeq', 'rootAt']);
-    expect(artifact.abi.filter((x) => x.type === 'event').map((x) => x.name)).toEqual(['Anchored']);
+    expect(fns).toEqual(['anchor', 'attest', 'lastSeq', 'rootAt']);
+    expect(artifact.abi.filter((x) => x.type === 'event').map((x) => x.name).sort()).toEqual(['Anchored', 'Attested']);
   });
 
   it('the typed ABI matches the compiled one — the check is live, not decorative', () => {
@@ -38,7 +38,9 @@ describe('the LedgerAnchor artifact', () => {
     expect(compiled).toEqual(typed);
     // the source pins the signatures these selectors come from
     expect(typed).toEqual(
-      ['anchor(uint256,bytes32)', 'lastSeq(address)', 'rootAt(address,uint256)'].map((sig) => toFunctionSelector(sig)).sort(),
+      ['anchor(uint256,bytes32)', 'attest(bytes32,bytes32)', 'lastSeq(address)', 'rootAt(address,uint256)']
+        .map((sig) => toFunctionSelector(sig))
+        .sort(),
     );
   });
 });

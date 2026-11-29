@@ -1,18 +1,22 @@
 /**
- * Ledger anchoring (Addition 4) — put the ledger's head hash on X Layer.
+ * Ledger anchoring (Addition 4) — put the ledger's head hash on X Layer —
+ * and attestation (Addition C) — put the findings themselves on chain.
  *
  * The hash chain proves the ledger is internally consistent; it cannot prove
  * WHEN an entry existed. Anchoring the head hash on chain fixes that: anyone
  * can show entry #N existed before the block that carries its root, without
- * trusting this server.
+ * trusting this server. `attest` does the same for findings that are not a
+ * sequence — a sweep result, a policy-drift set, a gate run — as event-only
+ * records with no storage to grief.
  *
- * Nothing here runs on its own. Anchoring is triggered from the CLI
- * (npm run anchor → src/anchor/cli.ts) and goes through the same spend
- * guard as the tape-out. The server only READS: it reports the latest
- * anchor on chain and checks it against the local chain.
+ * Nothing here runs on its own. Both writes are triggered from the CLI
+ * (src/anchor/cli.ts) behind the same spend guard as the tape-out. The
+ * server only READS: it reports the latest anchor and the attestations on
+ * chain and checks them against the local data.
  *
- * Verification requirement: an anchor is only ever reported after its root
- * has been read back from the chain and found equal to what was sent.
+ * Verification requirement: an anchor or attestation is only ever reported
+ * after it has been read back from the chain — the root (and kind) found
+ * equal to what was sent.
  */
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -21,6 +25,7 @@ import { toFunctionSelector, type AbiFunction, type Account, type Hex, type Publ
 import { client, xLayer } from '../chain/client.js';
 import { assertSpendAllowed } from '../chain/guards.js';
 import { chainHeadAt, verifyChain } from './ledger.js';
+import { attestKind, readAttestations, type AttestationRecord } from './attest-roots.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -56,6 +61,16 @@ export const ledgerAnchorAbi = [
     stateMutability: 'nonpayable',
     inputs: [
       { name: 'seq', type: 'uint256' },
+      { name: 'root', type: 'bytes32' },
+    ],
+    outputs: [],
+  },
+  {
+    type: 'function',
+    name: 'attest',
+    stateMutability: 'nonpayable',
+    inputs: [
+      { name: 'kind', type: 'bytes32' },
       { name: 'root', type: 'bytes32' },
     ],
     outputs: [],
@@ -145,6 +160,8 @@ export interface AnchorStatus {
   matches: boolean | null;
   /** Entries appended after the last anchor — real, but not yet timestamped on chain */
   pending: number;
+  /** Attested findings read back from Attested event logs, oldest first */
+  attestations: AttestationRecord[];
   error: string | null;
 }
 
@@ -167,7 +184,7 @@ export function anchorStatus(): Promise<AnchorStatus> {
     (e: Error): AnchorStatus => ({
       configured: false, contract: null, anchorer: null, ledgerLength: 0, chainIntact: false,
       lastAnchoredSeq: null, anchoredRoot: null, localHeadAtSeq: null, matches: null, pending: 0,
-      error: e.message.slice(0, 200),
+      attestations: [], error: e.message.slice(0, 200),
     }),
   );
   statusCache = { at: Date.now(), file, value };
@@ -187,6 +204,7 @@ async function computeAnchorStatus(): Promise<AnchorStatus> {
     localHeadAtSeq: null,
     matches: null,
     pending: chain.length,
+    attestations: [],
     error: null,
   };
   const dep = loadAnchorDeployment();
@@ -200,7 +218,11 @@ async function computeAnchorStatus(): Promise<AnchorStatus> {
       functionName: 'lastSeq',
       args: [dep.anchorer],
     })) as bigint;
-    if (lastSeq === 0n) return { ...base, configured: true, contract: dep.contract, anchorer: dep.anchorer };
+    const fromBlock = BigInt(Math.max(0, Number(dep.blockNumber) - 1));
+    const attestations = await readAttestations(client, dep.contract, dep.anchorer, fromBlock);
+    if (lastSeq === 0n) {
+      return { ...base, configured: true, contract: dep.contract, anchorer: dep.anchorer, attestations };
+    }
     const root = (await client.readContract({
       address: dep.contract,
       abi: ledgerAnchorAbi,
@@ -220,6 +242,7 @@ async function computeAnchorStatus(): Promise<AnchorStatus> {
       // the ledger stores its hashes without the 0x prefix; the contract returns bytes32 with it
       matches: localHeadAtSeq !== null && root.toLowerCase() === `0x${localHeadAtSeq}`,
       pending: Math.max(0, chain.length - seq),
+      attestations,
     };
   } catch (e) {
     return { ...base, configured: true, contract: dep.contract, anchorer: dep.anchorer, error: (e as Error).message.slice(0, 200) };
@@ -307,4 +330,62 @@ export async function anchorNow(ctx: AnchorContext): Promise<AnchorOutcome | nul
   log(`anchored #${seq} → ${root.slice(0, 14)}… in ${tx} (read back and verified)`);
   statusCache = null;
   return { seq, root, tx, blockNumber: receipt.blockNumber.toString(), blockHash: receipt.blockHash, readBack, anchoredAt: Date.now() };
+}
+
+export interface AttestContext {
+  mode: 'mainnet' | 'rehearsal-fork';
+  rpcUrl: string;
+  publicClient: PublicClient;
+  signer: WalletClient<Transport, typeof xLayer, Account>;
+  contract: Hex;
+  anchorer: Hex;
+  log?: (msg: string) => void;
+}
+
+export interface AttestOutcome {
+  kind: string;
+  root: Hex;
+  tx: Hex;
+  blockNumber: string;
+  /** The kind and root read back from the Attested log — required to match */
+  readBackKind: `0x${string}`;
+  readBackRoot: Hex;
+  attestedAt: number;
+}
+
+/**
+ * Attest one artifact. The contract emits an event and stores nothing, so
+ * the read-back goes through the Attested log filtered by sender and kind.
+ */
+export async function attestNow(
+  ctx: AttestContext,
+  kind: Parameters<typeof attestKind>[0],
+  root: Hex,
+): Promise<AttestOutcome> {
+  const log = ctx.log ?? (() => undefined);
+  await assertSpendAllowed({ mode: ctx.mode, rpcUrl: ctx.rpcUrl, publicClient: ctx.publicClient, what: 'an attestation', confirmEnv: 'ANCHOR_SPEND_CONFIRM' });
+  assertAbiMatchesArtifact();
+  if (!/^0x[0-9a-f]{64}$/i.test(root)) throw new Error('attestation root must be a 32-byte hex hash');
+
+  const kindHash = attestKind(kind);
+  const tx = await ctx.signer.writeContract({
+    chain: xLayer,
+    address: ctx.contract,
+    abi: ledgerAnchorAbi,
+    functionName: 'attest',
+    args: [kindHash, root as `0x${string}`],
+  });
+  const receipt = await ctx.publicClient.waitForTransactionReceipt({ hash: tx, confirmations: 1 });
+  if (receipt.status !== 'success') throw new Error(`attest reverted in ${tx}`);
+
+  // Read back through the log. An attestation that cannot be found again is
+  // not a record.
+  const atts = await readAttestations(ctx.publicClient, ctx.contract, ctx.anchorer, receipt.blockNumber);
+  const mine = atts.find((a) => a.tx.toLowerCase() === tx.toLowerCase());
+  if (!mine || mine.root.toLowerCase() !== root.toLowerCase() || attestKind(kind) !== mine.kindHash) {
+    throw new Error(`attestation NOT confirmed in the Attested log for ${kind} ${root.slice(0, 14)}…`);
+  }
+  log(`attested ${kind} → ${root.slice(0, 14)}… in ${tx} (read back from the log)`);
+  statusCache = null;
+  return { kind, root, tx, blockNumber: receipt.blockNumber.toString(), readBackKind: mine.kindHash, readBackRoot: mine.root, attestedAt: mine.at };
 }

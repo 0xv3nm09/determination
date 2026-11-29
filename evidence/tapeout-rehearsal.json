@@ -1,6 +1,6 @@
 {
   "mode": "rehearsal-fork",
-  "ranAt": 1795760108423,
+  "ranAt": 1795987713465,
   "fork": "http://127.0.0.1:8546",
   "note": "REHEARSAL ONLY. This ran against a local anvil fork of X Layer mainnet. Nothing recorded here exists on mainnet and none of it is claimed as on-chain verification.",
   "tapeouts": [
@@ -10,22 +10,22 @@
       "ruleId": "BISP-KAFAALAT-V2",
       "label": "PUBLISHED",
       "netlistSha256": "35f8dc5234954d485c3ee19a523a85518f8128a9be5edaaad2e35097fd168380",
-      "account": "0x37df6553cc045Be08278608AD7576Ae08AcC4d94",
+      "account": "0xf3210ECeF986E2990Fe88a727147368eaEd95C32",
       "processor": "0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355",
-      "circuitId": 42,
-      "mintTx": "0x9612d111a1df341b96d9d917d192733b2384aa43599b5a011d8d3acda8edf123",
-      "tapeoutTx": "0x52ebd1c7e7d7bdb9f3cb7743bce54f5fe869988b19c6b3c1626a7aa299f00b8a",
-      "blockHash": "0x47aa612c231fe43f5fabeeb6b4da1e28af663ae38d3afe045d21a520e9be7ff8",
-      "blockNumber": "76917599",
-      "tapedAt": 1795760082569,
+      "circuitId": 48,
+      "mintTx": "0xe8dca16b56f5c2a4a63420446a0b73225fdfa3f80e176329d6591e73a9bff136",
+      "tapeoutTx": "0x012548b9273064143089520b128ee385632998c1f1076ae366850afd4b53d882",
+      "blockHash": "0x97dbdee1654618fc95782e5ba791f2777254bd31ba315e03c8a34c842bc9363b",
+      "blockNumber": "76917626",
+      "tapedAt": 1795987686361,
       "readBackMatches": true,
       "readBackSha256": "35f8dc5234954d485c3ee19a523a85518f8128a9be5edaaad2e35097fd168380",
       "sweep": {
         "total": 1616,
         "chainAnswered": 1616,
         "chainAgreesWithLocal": 1616,
-        "blockHash": "0x47aa612c231fe43f5fabeeb6b4da1e28af663ae38d3afe045d21a520e9be7ff8",
-        "blockNumber": "76917599"
+        "blockHash": "0x97dbdee1654618fc95782e5ba791f2777254bd31ba315e03c8a34c842bc9363b",
+        "blockNumber": "76917626"
       },
       "valueSent": {
         "wei": "6560000000000000",
@@ -43,22 +43,22 @@
       "ruleId": "BISP-KAFAALAT-V2-CUTONLY",
       "label": "HYPOTHETICAL",
       "netlistSha256": "f4247f33db119815945397c139686e45164ad0607e1fcd3a37423e3410fd9c7d",
-      "account": "0x37df6553cc045Be08278608AD7576Ae08AcC4d94",
+      "account": "0xf3210ECeF986E2990Fe88a727147368eaEd95C32",
       "processor": "0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355",
-      "circuitId": 43,
-      "mintTx": "0x468853b0fe9a7181b589b4d1fdc64c3a3d15eaacd412c51b8792a189f39e97a0",
-      "tapeoutTx": "0x0702330385df35b88090a5bc1337961cafcacfec2a14c088883d5b7f5890fc1b",
-      "blockHash": "0xa9b02efff711d8751a976ced561c000bf77e6b7b7f77ee9cb1419557a39960a5",
-      "blockNumber": "76917601",
-      "tapedAt": 1795760088751,
+      "circuitId": 49,
+      "mintTx": "0xe767fd182bd2296a7f434b3be72edde8021b6067932cb91d5afcad2dff25bf54",
+      "tapeoutTx": "0x9072039be001497c857ab623eb2c5ae099879faf8b6465da67b12caf681d6cb4",
+      "blockHash": "0x804c8688a4bec28892675b88b06abea5af960d479eeeb300458f03c93a9db1eb",
+      "blockNumber": "76917628",
+      "tapedAt": 1795987690263,
       "readBackMatches": true,
       "readBackSha256": "f4247f33db119815945397c139686e45164ad0607e1fcd3a37423e3410fd9c7d",
       "sweep": {
         "total": 1616,
         "chainAnswered": 1616,
         "chainAgreesWithLocal": 1616,
-        "blockHash": "0xa9b02efff711d8751a976ced561c000bf77e6b7b7f77ee9cb1419557a39960a5",
-        "blockNumber": "76917601"
+        "blockHash": "0x804c8688a4bec28892675b88b06abea5af960d479eeeb300458f03c93a9db1eb",
+        "blockNumber": "76917628"
       },
       "valueSent": {
         "wei": "5660000000000000",
@@ -76,22 +76,22 @@
       "ruleId": "BISP-KAFAALAT-V2-C30",
       "label": "HYPOTHETICAL",
       "netlistSha256": "7cea391a69858d7d0cf6c4a07a9b35331c86a16ecea7d14f0347d92ebd40a23b",
-      "account": "0x37df6553cc045Be08278608AD7576Ae08AcC4d94",
+      "account": "0xf3210ECeF986E2990Fe88a727147368eaEd95C32",
       "processor": "0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355",
-      "circuitId": 44,
-      "mintTx": "0x1702eb529fb266b5e26875e55528c5ab5f483fff8f98c6167c78713f15011234",
-      "tapeoutTx": "0x7156f64f34f832e4d17734d0db96357e44166950171c68810e7983b18d5db00a",
-      "blockHash": "0x976da4c35a2fff551c001be71d9a96dbd6958e8510d0200005636fbf5c1e6eaf",
-      "blockNumber": "76917603",
-      "tapedAt": 1795760093441,
+      "circuitId": 50,
+      "mintTx": "0xe435fb53a15e8025354addb6d082e6a6c83dc85edf9f98e11c2347daf2f34cfa",
+      "tapeoutTx": "0xfab91f75bac1a573928cf685f62446faf8925dbfb76493c2e710276424c316d9",
+      "blockHash": "0xf5fb8e4e05a0b9179575341c47de0b6f5ddb729ed2a1bc3fb454875ebf39f645",
+      "blockNumber": "76917630",
+      "tapedAt": 1795987695313,
       "readBackMatches": true,
       "readBackSha256": "7cea391a69858d7d0cf6c4a07a9b35331c86a16ecea7d14f0347d92ebd40a23b",
       "sweep": {
         "total": 1616,
         "chainAnswered": 1616,
         "chainAgreesWithLocal": 1616,
-        "blockHash": "0x976da4c35a2fff551c001be71d9a96dbd6958e8510d0200005636fbf5c1e6eaf",
-        "blockNumber": "76917603"
+        "blockHash": "0xf5fb8e4e05a0b9179575341c47de0b6f5ddb729ed2a1bc3fb454875ebf39f645",
+        "blockNumber": "76917630"
       },
       "valueSent": {
         "wei": "6260000000000000",
@@ -109,22 +109,22 @@
       "ruleId": "BISP-KAFAALAT-V2-C35",
       "label": "HYPOTHETICAL",
       "netlistSha256": "d6650ab03c3c66d411d895adfcad1eb13b6348af721b1fb89b0e96d095a5dd42",
-      "account": "0x37df6553cc045Be08278608AD7576Ae08AcC4d94",
+      "account": "0xf3210ECeF986E2990Fe88a727147368eaEd95C32",
       "processor": "0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355",
-      "circuitId": 45,
-      "mintTx": "0x250d66eead144102cd8bd3314e8c0d4c7914137720feee4a5edd835b67490c0f",
-      "tapeoutTx": "0x5b6e1470477e880229aedc231d1de580638c96f1f448f64f48a7af2101c6ae65",
-      "blockHash": "0x65b8e729cf47d54beb775746f2db182d4fda8ef34118dfecf604ed73a37ba4e4",
-      "blockNumber": "76917605",
-      "tapedAt": 1795760098698,
+      "circuitId": 51,
+      "mintTx": "0xdc6253856004838f84b84d0943b658feee376bd32c09b2926f38e6d268390cb9",
+      "tapeoutTx": "0xa639a54d54a750a8bdfcbfb544bf7720e1fd5eb986d2964179a91a659ff54316",
+      "blockHash": "0x3e41b3470dafaa60bdac30c6e03e13c65daca7c0a06ff9f104e657832a2b22e9",
+      "blockNumber": "76917632",
+      "tapedAt": 1795987700319,
       "readBackMatches": true,
       "readBackSha256": "d6650ab03c3c66d411d895adfcad1eb13b6348af721b1fb89b0e96d095a5dd42",
       "sweep": {
         "total": 1616,
         "chainAnswered": 1616,
         "chainAgreesWithLocal": 1616,
-        "blockHash": "0x65b8e729cf47d54beb775746f2db182d4fda8ef34118dfecf604ed73a37ba4e4",
-        "blockNumber": "76917605"
+        "blockHash": "0x3e41b3470dafaa60bdac30c6e03e13c65daca7c0a06ff9f104e657832a2b22e9",
+        "blockNumber": "76917632"
       },
       "valueSent": {
         "wei": "5960000000000000",
@@ -142,22 +142,22 @@
       "ruleId": "BISP-KAFAALAT-V2-NOPWD",
       "label": "HYPOTHETICAL",
       "netlistSha256": "480d8dfb05ea00db5cf803e3f7d7693f451047d496516e43ce36d8dc54d1a2cb",
-      "account": "0x37df6553cc045Be08278608AD7576Ae08AcC4d94",
+      "account": "0xf3210ECeF986E2990Fe88a727147368eaEd95C32",
       "processor": "0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355",
-      "circuitId": 46,
-      "mintTx": "0x035b8866422c1261fc539fe17614c580e46b1d0fd8ac187e2986e8ecbbeea300",
-      "tapeoutTx": "0xcf8dc4524fe332d53a8d332a7260fe260942563d474ced6f69130dc6c3dcb2d6",
-      "blockHash": "0xfd390d969f6dcd9506d485f89e1d43866ec70656d0119cefef048f21e1156f1b",
-      "blockNumber": "76917607",
-      "tapedAt": 1795760104189,
+      "circuitId": 52,
+      "mintTx": "0xa5eea30ea332bae27cbcb1f7675f3ee2f307e42336d53a273e59ceb34514b49d",
+      "tapeoutTx": "0x4ba41f5439b695e3297aebe91c9ff1ba18edac5c8f6bbd69f1eab7c4363beb45",
+      "blockHash": "0x14c00fb0be1ae4da5d27d3713f565b2d651e40d42497d68f5bd2f1c0849a7771",
+      "blockNumber": "76917634",
+      "tapedAt": 1795987703949,
       "readBackMatches": true,
       "readBackSha256": "480d8dfb05ea00db5cf803e3f7d7693f451047d496516e43ce36d8dc54d1a2cb",
       "sweep": {
         "total": 1616,
         "chainAnswered": 1616,
         "chainAgreesWithLocal": 1616,
-        "blockHash": "0xfd390d969f6dcd9506d485f89e1d43866ec70656d0119cefef048f21e1156f1b",
-        "blockNumber": "76917607"
+        "blockHash": "0x14c00fb0be1ae4da5d27d3713f565b2d651e40d42497d68f5bd2f1c0849a7771",
+        "blockNumber": "76917634"
       },
       "valueSent": {
         "wei": "4660000000000000",
@@ -175,22 +175,22 @@
       "ruleId": "BISP-KAFAALAT-V2-PWD40",
       "label": "HYPOTHETICAL",
       "netlistSha256": "3c619904fb84dc33bf767bfe07daf946230176837962a15481cc01c4413116b8",
-      "account": "0x37df6553cc045Be08278608AD7576Ae08AcC4d94",
+      "account": "0xf3210ECeF986E2990Fe88a727147368eaEd95C32",
       "processor": "0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355",
-      "circuitId": 47,
-      "mintTx": "0x2f2a0dba0b150e3366fcf9ff0914f0c88a9823b8691a0a0ba11e63c613a1939a",
-      "tapeoutTx": "0xe3feca3881d9bbd52f07bf36a3f8ca1c4638d07a7eb88ad45588e63f0f39f093",
-      "blockHash": "0x28727422bd61f556deea5125e8b75e2486c36877dad43c306599be6d12beeac3",
-      "blockNumber": "76917609",
-      "tapedAt": 1795760108163,
+      "circuitId": 53,
+      "mintTx": "0x88fe50335f6027096b577b3aef7b2f0fee5d6b5f994f4540ad3e01b9a8683069",
+      "tapeoutTx": "0xaba98e0dcc39e820b265d81c6569cc38093ef57e64fb586da0a77a11c0988653",
+      "blockHash": "0x4765252dc715fa84ddb8c355db2d38af5519ae142416feb31cd9842a1514de37",
+      "blockNumber": "76917636",
+      "tapedAt": 1795987708033,
       "readBackMatches": true,
       "readBackSha256": "3c619904fb84dc33bf767bfe07daf946230176837962a15481cc01c4413116b8",
       "sweep": {
         "total": 1616,
         "chainAnswered": 1616,
         "chainAgreesWithLocal": 1616,
-        "blockHash": "0x28727422bd61f556deea5125e8b75e2486c36877dad43c306599be6d12beeac3",
-        "blockNumber": "76917609"
+        "blockHash": "0x4765252dc715fa84ddb8c355db2d38af5519ae142416feb31cd9842a1514de37",
+        "blockNumber": "76917636"
       },
       "valueSent": {
         "wei": "6860000000000000",
@@ -204,13 +204,13 @@
     }
   ],
   "sweep": {
-    "sweepId": 3,
+    "sweepId": 4,
     "ruleId": "BISP-KAFAALAT-V2",
-    "ts": 1795760108315,
+    "ts": 1795987713294,
     "legs": 3,
     "chain": "fork-rehearsal",
-    "blockHash": "0x28727422bd61f556deea5125e8b75e2486c36877dad43c306599be6d12beeac3",
-    "blockNumber": "76917609",
+    "blockHash": "0xad5f8abb5b8d5e8e1f96b16974405dee1315cb25d94b92cd92df3f8bf80f8b2f",
+    "blockNumber": "76917638",
     "total": 1616,
     "netlistAgrees": 1616,
     "chainAnswered": 1616,
@@ -295,7 +295,7 @@
       "circuit": {
         "status": "live",
         "processor": "0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355",
-        "circuitId": 42
+        "circuitId": 48
       }
     },
     "to": {
@@ -314,7 +314,7 @@
       "circuit": {
         "status": "live",
         "processor": "0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355",
-        "circuitId": 43
+        "circuitId": 49
       }
     },
     "total": 1616,
@@ -6290,10 +6290,10 @@
     "chain": {
       "attempted": true,
       "node": "fork-rehearsal",
-      "blockHash": "0x28727422bd61f556deea5125e8b75e2486c36877dad43c306599be6d12beeac3",
-      "blockNumber": "76917609",
+      "blockHash": "0xad5f8abb5b8d5e8e1f96b16974405dee1315cb25d94b92cd92df3f8bf80f8b2f",
+      "blockNumber": "76917638",
       "proven": 497
     },
-    "computedAt": 1795760108330
+    "computedAt": 1795987713320
   }
 }

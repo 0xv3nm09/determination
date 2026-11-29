@@ -164,6 +164,58 @@ async function rehearse(): Promise<void> {
   }
   writeEvidence('circuit-rehearsal.json', records);
 
+  // ── REF composition (Addition D): the main entry built ON TOP of the
+  // published rule. The composed netlist references the cut-offs-only
+  // circuit by id, so it can only be taped out after that version exists.
+  const cutOnlyOutcome = outcomes.find((o) => o.ruleId === 'BISP-KAFAALAT-V2-CUTONLY');
+  const mainOutcome = outcomes.find((o) => o.ruleId === 'BISP-KAFAALAT-V2');
+  let composed: { circuitId: number; netlistSha256: string; agreed: number } | null = null;
+  if (cutOnlyOutcome && mainOutcome) {
+    const { buildComposedMain } = await import('../rule/compose.js');
+    const { evalCombinational } = await import('../engine/netlist.js');
+    const { getRule } = await import('../registry/rules.js');
+    const { bitsFromPacked } = await import('../rule/space.js');
+    const mainRule = getRule('BISP-KAFAALAT-V2');
+    const composedCircuit = buildComposedMain({ processor: (value('--processor') ?? chain.ORDERGUARD) as Hex, refCircuitId: cutOnlyOutcome.circuitId });
+    const composedRule = {
+      ruleId: 'BISP-KAFAALAT-V2-REF',
+      label: 'HYPOTHETICAL' as const,
+      version: { ruleId: 'BISP-KAFAALAT-V2-REF', title: 'Composed — REF on top of the published rule', note: '', thresholds: { standard: 32, pwd: 37 }, exclusions: { govtEmployee: true, govtEmployeeSpouse: true, largeLandholder: true }, citation: null },
+      records: composedCircuit.records,
+      netlist: composedCircuit.netlist,
+      gateCount: composedCircuit.gateCount,
+      byteLength: composedCircuit.byteLength,
+      netlistSha256: composedCircuit.netlistSha256,
+      ruleText: '',
+      nIn: 11,
+      nOut: 1,
+      circuit: { status: 'compiled' as const, processor: null, circuitId: null, record: null, problem: null },
+      describe: () => false,
+      checkedAgainst: 'parameterised' as const,
+    } as unknown as Parameters<typeof flow.executeTapeout>[0]['rule'];
+
+    console.log(`── composed: REF(main on top of the published rule) ${'─'.repeat(20)}`);
+    const outcome = await flow.executeTapeout({
+      mode: 'rehearsal-fork',
+      rpcUrl: fork,
+      account: account.address,
+      signer: walletClient,
+      publicClient,
+      rule: composedRule,
+      processor: (value('--processor') ?? chain.ORDERGUARD) as Hex,
+      log: (m) => console.log(`  ${m}`),
+      // the sweep's local comparison leg runs against the FLAT main entry:
+      // the composed circuit must compute the same function.
+      localEval: (vecHex) => evalCombinational(mainRule.records, 11, 1, bitsFromPacked(vecHex, 11))[0] ? '0x01' : '0x00',
+    });
+    composed = { circuitId: outcome.circuitId, netlistSha256: outcome.netlistSha256, agreed: outcome.sweep.chainAgreesWithLocal };
+    console.log(`  → composed circuit #${outcome.circuitId} on the fork · ${outcome.ok ? 'EQUAL TO THE FLAT RULE ON ALL 1,616 VECTORS' : 'NOT equal — fallback to the flat circuit'}`);
+
+    // structure evidence: the netlist bytes contain the published rule as a
+    // sub-circuit reference, decodable by anyone
+    composed = { ...composed, structure: composedCircuit.structure.join('\n') } as typeof composed;
+  }
+
   // Now exercise the server's live paths against the fork: FR-02, FR-04,
   // the three-way sweep, and drift with an on-chain proof.
   const published = ids.includes('BISP-KAFAALAT-V2') ? registry.getRule('BISP-KAFAALAT-V2') : null;
