@@ -21,6 +21,9 @@ try {
   await app.listen({ port: PORT, host: HOST });
   const shown = HOST === '0.0.0.0' ? '127.0.0.1' : HOST;
   console.log(`determination api on http://${shown}:${PORT}${existsSync(webDist) ? ' (serving web/dist)' : ''}`);
+  if (HOST === '127.0.0.1') {
+    console.log('listening on 127.0.0.1 only — set HOST=0.0.0.0 to accept external connections');
+  }
   warmPlanQuote();
   // keep the chain status warm so no visitor's request waits on the RPC
   void refreshHealth();

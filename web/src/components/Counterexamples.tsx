@@ -25,7 +25,9 @@ const FILTERS: { id: Filter; label: string }[] = [
  */
 export function Counterexamples({ initialRuleId, rules, go }: { initialRuleId: string | null; rules: RuleView[]; go: (p: Page, ...rest: string[]) => void }) {
   const [ruleId, setRuleId] = useState(initialRuleId ?? PUBLISHED_RULE_ID);
-  const [filter, setFilter] = useState<Filter>('disagreement');
+  // start on 'all': a clean sweep has no disagreement rows, and an empty grid
+  // is the worst possible presentation of a good result
+  const [filter, setFilter] = useState<Filter>('all');
   const [summary, setSummary] = useState<SweepSummary | null>(null);
   const [rows, setRows] = useState<CounterexampleRow[]>([]);
   const [busy, setBusy] = useState<'local' | 'chain' | null>(null);
@@ -60,8 +62,10 @@ export function Counterexamples({ initialRuleId, rules, go }: { initialRuleId: s
     setBusy(onChain ? 'chain' : 'local');
     setErr(null);
     try {
-      await api<SweepSummary>('/api/sweep', { method: 'POST', body: JSON.stringify({ ruleId, onChain }) });
-      setFilter('disagreement');
+      const s = await api<SweepSummary>('/api/sweep', { method: 'POST', body: JSON.stringify({ ruleId, onChain }) });
+      // land on whichever view actually has rows for this sweep
+      const cleanAfter = s.disagreements.netlist_vs_description === 0 && s.disagreements.chain_vs_netlist === 0;
+      setFilter(cleanAfter ? 'all' : 'disagreement');
       await load();
     } catch (e) {
       setErr((e as Error).message);
@@ -189,7 +193,11 @@ export function Counterexamples({ initialRuleId, rules, go }: { initialRuleId: s
           </div>
           {rows.length === 0 ? (
             <div className="px-4 py-10 text-center text-[13px] text-muted">
-              {summary ? (filter === 'disagreement' ? 'No disagreements. Nothing in the log contradicts the rule.' : 'No rows of this kind in this sweep.') : 'No sweep yet — run one.'}
+              {summary
+                ? filter === 'disagreement'
+                  ? `All ${summary.total.toLocaleString()} profiles agree. Nothing in this sweep contradicts the rule.`
+                  : 'No rows of this kind in this sweep.'
+                : 'No sweep yet — run one.'}
             </div>
           ) : (
             <div className="overflow-x-auto">

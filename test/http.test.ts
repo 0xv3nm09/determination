@@ -8,6 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 
 const h = vi.hoisted(() => {
   process.env.RATE_LIMIT_PER_MIN = '5';
+  process.env.SWEEP_PER_MIN = '4';
   return { HEAD: ('0x' + 'ab'.repeat(32)) as `0x${string}` };
 });
 
@@ -295,9 +296,25 @@ describe('housekeeping', () => {
     }
   });
 
+  it('exposes the strict ledger verification on demand', async () => {
+    const r = json(await app.inject({ method: 'GET', url: '/api/ledger/verify?force=1' }));
+    expect(r.verification.intact).toBe(true);
+    expect(r.verification.length).toBeGreaterThan(0);
+  });
+
   it('unknown API routes are a JSON 404, never the web app', async () => {
     const r = await app.inject({ method: 'GET', url: '/api/nope' });
     expect(r.statusCode).toBe(404);
     expect(json(r)).toEqual({ error: 'not found' });
+  });
+});
+
+describe('sweep rate limit — runs last so earlier sweeps keep their tokens', () => {
+  it('a local sweep is rate limited too', async () => {
+    const codes: number[] = [];
+    for (let i = 0; i < 4; i++) {
+      codes.push((await app.inject({ method: 'POST', url: '/api/sweep', payload: { ruleId: 'BISP-KAFAALAT-V2' } })).statusCode);
+    }
+    expect(codes).toContain(429);
   });
 });

@@ -25,20 +25,34 @@ import { determine, type DeterminationResult } from './verify.js';
 import { scanProcessor } from './census.js';
 import type { BispVector } from '../rule/pack.js';
 
-/** Every decision state, and both sides of both cut-offs. */
+/** Every decision state, and both sides of both cut-offs.
+ *  Interleaved on purpose: the ledger renders newest-first, so a grouped
+ *  array shows an unbroken run of one outcome at the top of the page. */
 const BOUNDARY_VECTORS: BispVector[] = [
-  { pmt: 0, disabledMember: false, govtEmployee: false, govtEmployeeSpouse: false, largeLandholder: false },
-  { pmt: 24, disabledMember: false, govtEmployee: false, govtEmployeeSpouse: false, largeLandholder: false },
-  { pmt: 32, disabledMember: false, govtEmployee: false, govtEmployeeSpouse: false, largeLandholder: false },
-  { pmt: 33, disabledMember: false, govtEmployee: false, govtEmployeeSpouse: false, largeLandholder: false },
-  { pmt: 35, disabledMember: true, govtEmployee: false, govtEmployeeSpouse: false, largeLandholder: false },
-  { pmt: 37, disabledMember: true, govtEmployee: false, govtEmployeeSpouse: false, largeLandholder: false },
-  { pmt: 38, disabledMember: true, govtEmployee: false, govtEmployeeSpouse: false, largeLandholder: false },
+  // over both cut-offs
   { pmt: 55, disabledMember: false, govtEmployee: false, govtEmployeeSpouse: false, largeLandholder: false },
-  { pmt: 10, disabledMember: false, govtEmployee: true, govtEmployeeSpouse: false, largeLandholder: false },
-  { pmt: 15, disabledMember: true, govtEmployee: false, govtEmployeeSpouse: true, largeLandholder: false },
-  { pmt: 20, disabledMember: true, govtEmployee: false, govtEmployeeSpouse: false, largeLandholder: true },
+  // over both, with the relaxation
   { pmt: 100, disabledMember: true, govtEmployee: false, govtEmployeeSpouse: false, largeLandholder: false },
+  // excluded — government employee
+  { pmt: 10, disabledMember: false, govtEmployee: true, govtEmployeeSpouse: false, largeLandholder: false },
+  // the classic demo vector — eligible
+  { pmt: 24, disabledMember: false, govtEmployee: false, govtEmployeeSpouse: false, largeLandholder: false },
+  // just over the standard cut-off
+  { pmt: 33, disabledMember: false, govtEmployee: false, govtEmployeeSpouse: false, largeLandholder: false },
+  // eligible under the PWD window
+  { pmt: 35, disabledMember: true, govtEmployee: false, govtEmployeeSpouse: false, largeLandholder: false },
+  // just over the PWD cut-off
+  { pmt: 38, disabledMember: true, govtEmployee: false, govtEmployeeSpouse: false, largeLandholder: false },
+  // eligible, on the standard boundary
+  { pmt: 32, disabledMember: false, govtEmployee: false, govtEmployeeSpouse: false, largeLandholder: false },
+  // excluded — spouse of a government employee
+  { pmt: 15, disabledMember: true, govtEmployee: false, govtEmployeeSpouse: true, largeLandholder: false },
+  // eligible, on the PWD boundary
+  { pmt: 37, disabledMember: true, govtEmployee: false, govtEmployeeSpouse: false, largeLandholder: false },
+  // excluded — large landholder
+  { pmt: 20, disabledMember: true, govtEmployee: false, govtEmployeeSpouse: false, largeLandholder: true },
+  // eligible — the floor
+  { pmt: 0, disabledMember: false, govtEmployee: false, govtEmployeeSpouse: false, largeLandholder: false },
 ];
 
 const wipe = () => {

@@ -85,20 +85,51 @@ export function chainHeadAt(seq: number): string | null {
   return rows.length ? prev : null;
 }
 
-/** Recompute the whole chain; returns null if intact, else the broken seq. */
-export function verifyChain(): { intact: boolean; brokenAt?: number; length: number } {
+/** Two indexed reads instead of a full scan when nothing has changed. */
+let verifyCache: {
+  count: number;
+  head: string;
+  result: { intact: boolean; brokenAt?: number; length: number };
+} | null = null;
+
+/**
+ * Recompute the whole chain; returns { intact: false, brokenAt } on tampering.
+ *
+ * Memoized on the only two things that can change the answer — the entry
+ * count and the head hash — so the common path is two indexed reads, and a
+ * full recompute happens the moment anything is appended or removed.
+ *
+ * Caveat, stated on purpose: editing a past row WITHOUT changing the count
+ * or the head hash is missed until the next append. `force` bypasses the
+ * cache — GET /api/ledger/verify?force=1 exposes the strong guarantee on
+ * demand, and the Ledger page's verify-now button calls it.
+ */
+export function verifyChain(opts: { force?: boolean } = {}): { intact: boolean; brokenAt?: number; length: number } {
+  const head = db.prepare<[], { hash: string } | undefined>('SELECT hash FROM ledger ORDER BY seq DESC LIMIT 1').get();
+  const count = (db.prepare<[], { n: number }>('SELECT COUNT(*) AS n FROM ledger').get() ?? { n: 0 }).n;
+  const headHash = head?.hash ?? '';
+  if (!opts.force && verifyCache && verifyCache.count === count && verifyCache.head === headHash) {
+    return verifyCache.result;
+  }
+
   const rows = db
     .prepare<[], { seq: number; ts: number; kind: string; payload: string; prevHash: string; hash: string }>(
       'SELECT seq, ts, kind, payload, prevHash, hash FROM ledger ORDER BY seq',
     )
     .all();
   let prev = '0'.repeat(64);
+  let brokenAt: number | undefined;
+  let intact = true;
   for (const r of rows) {
     const expect = sha(`${prev}|${r.seq}|${r.ts}|${r.kind}|${r.payload}`);
     if (r.prevHash !== prev || r.hash !== expect) {
-      return { intact: false, brokenAt: r.seq, length: rows.length };
+      intact = false;
+      brokenAt = r.seq;
+      break;
     }
     prev = r.hash;
   }
-  return { intact: true, length: rows.length };
+  const result = intact ? { intact: true, length: rows.length } : { intact: false, brokenAt, length: rows.length };
+  verifyCache = { count, head: headHash, result };
+  return result;
 }

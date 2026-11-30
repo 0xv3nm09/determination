@@ -170,7 +170,7 @@ export default function App() {
 
       <main className="mx-auto max-w-7xl px-4 py-6">
         {page === 'home' && <Home health={h} go={go} />}
-        {page === 'verify' && <Verify key={params[0] ?? 'form'} initialRuleId={params[0] ?? null} rules={rules} connecting={connecting} />}
+        {page === 'verify' && <Verify key={params[0] ?? 'form'} initialRuleId={params[0] ?? null} rules={rules} connecting={connecting} go={go} />}
         {page === 'counterexamples' && <Counterexamples key={params[0] ?? PUBLISHED_RULE_ID} initialRuleId={params[0] ?? null} rules={rules} go={go} />}
         {page === 'drift' && (
           <Drift

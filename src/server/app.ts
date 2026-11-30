@@ -61,8 +61,12 @@ function rateLimited(key: string, limit: number): boolean {
   return h.n > limit;
 }
 const VERIFY_PER_MIN = Number(process.env.RATE_LIMIT_PER_MIN ?? 30);
-/** An on-chain sweep is 1,616 RPC calls — it is never something to hammer. */
-const CHAIN_SWEEP_PER_MIN = 3;
+/** A local sweep is 1,616 evaluations and 1,616 stored rows — never something to hammer either. */
+const SWEEP_PER_MIN = Number(process.env.SWEEP_PER_MIN ?? 6);
+/** An on-chain sweep is also 1,616 RPC calls against a rate-limited public endpoint. */
+const CHAIN_SWEEP_PER_MIN = Number(process.env.CHAIN_SWEEP_PER_MIN ?? 3);
+/** Judging deployment: tighter limits, minimal retention, census scan off. */
+const PUBLIC_DEMO = Boolean(process.env.PUBLIC_DEMO);
 
 // ---------- kv ----------
 function kvGet(key: string): string | null {
@@ -351,6 +355,12 @@ export async function buildApp(): Promise<FastifyInstance> {
   /** The whole chain, oldest first — for third-party verification and anchor checks. */
   app.get('/api/ledger/export', async () => ({ verification: verifyChain(), items: entries(1_000_000).reverse() }));
 
+  /** The strict guarantee on demand: bypasses the memoized verify cache. */
+  app.get('/api/ledger/verify', async (req) => {
+    const q = req.query as { force?: string };
+    return { verification: verifyChain({ force: q.force === '1' }) };
+  });
+
   app.get('/api/ledger/:seq', async (req, reply) => {
     const { seq } = req.params as { seq: string };
     const n = Number(seq);
@@ -384,6 +394,9 @@ export async function buildApp(): Promise<FastifyInstance> {
     const body = (req.body ?? {}) as { ruleId?: unknown; onChain?: unknown };
     const ruleId = typeof body.ruleId === 'string' ? body.ruleId : PUBLISHED_RULE_ID;
     const onChain = body.onChain === true;
+    if (rateLimited(`sweep:${req.ip}`, SWEEP_PER_MIN)) {
+      return reply.code(429).send({ error: 'rate limit — a sweep is 1,616 evaluations and 1,616 stored rows' });
+    }
     if (onChain && rateLimited(`sweep:chain:${req.ip}`, CHAIN_SWEEP_PER_MIN)) {
       return reply.code(429).send({ error: 'an on-chain sweep is 1,616 chain reads — limited to a few per minute' });
     }
@@ -497,8 +510,9 @@ export async function buildApp(): Promise<FastifyInstance> {
     const { processor } = req.params as { processor: string };
     const q = req.query as { limit?: string };
     if (!isAddr(processor)) return reply.code(400).send({ error: 'bad processor address' });
+      if (PUBLIC_DEMO) return reply.code(403).send({ error: 'the census scan is disabled in the public demo' });
     if (rateLimited(`scan:${req.ip}`, 6)) return reply.code(429).send({ error: 'rate limit — scans are capped' });
-    const cap = Math.min(Number(q.limit ?? 200) || 200, 500); // never unbounded
+    const cap = Math.min(Number(q.limit ?? process.env.CENSUS_SCAN_CAP ?? 200) || 200, 500); // never unbounded
     try {
       const result = await scanProcessor(processor as `0x${string}`, cap);
       append('census.scan', { processor, scanned: result.scanned, errors: result.errors, total: result.total, cap, blockHash: result.blockHash });

@@ -103,6 +103,26 @@ describe('sweeps for every version, and ids that are never reused', () => {
     expect(latestSweep('BISP-KAFAALAT-V2-NOPWD')!.ruleId).toBe('BISP-KAFAALAT-V2-NOPWD');
   });
 
+  it('retention keeps only the latest few sweeps per rule, and the ledger keeps every entry', async () => {
+    process.env.SWEEP_RETAIN_PER_RULE = '2';
+    try {
+      for (let i = 0; i < 3; i++) runSweep(PUBLISHED_RULE_ID);
+      const kept = listSweeps(PUBLISHED_RULE_ID);
+      expect(kept).toHaveLength(2);
+      // the latest survives with its full evidence
+      const latest = latestSweep(PUBLISHED_RULE_ID)!;
+      expect(kept[0]!.sweepId).toBe(latest.sweepId);
+      expect(sweepRows(latest.sweepId, { limit: 5000 })).toHaveLength(1616);
+      // sweeps recorded in the ledger are never pruned — they are evidence
+      const ledgerSweeps = db
+        .prepare<[], { n: number }>("SELECT COUNT(*) AS n FROM ledger WHERE kind = 'sweep'")
+        .get()!.n;
+      expect(ledgerSweeps).toBeGreaterThanOrEqual(3);
+    } finally {
+      delete process.env.SWEEP_RETAIN_PER_RULE;
+    }
+  });
+
   it('never hands out a sweep id twice, even after cached rows are dropped', async () => {
     const first = (await runSweep(PUBLISHED_RULE_ID)).sweepId;
     const second = (await runSweep(PUBLISHED_RULE_ID)).sweepId;

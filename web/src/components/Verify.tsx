@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, ArrowRight, BadgeCheck, ChevronDown, Cpu, Loader2, Play, RotateCcw, ScrollText } from 'lucide-react';
-import { PUBLISHED_RULE_ID, api, ruleOptionLabel, short, type RecomputeResult, type RuleView, type VerifyResult } from '../lib/types';
+import { PUBLISHED_RULE_ID, api, ruleOptionLabel, short, type DeterminationRow, type RecomputeResult, type RuleView, type VerifyResult } from '../lib/types';
 import { replayCommands, type Replay } from '../lib/abi';
 import { CopyBtn } from './CopyBtn';
 import { GateTrace } from './GateTrace';
@@ -21,7 +21,7 @@ const WITHHELD_BECAUSE: Record<string, string> = {
   netlist_mismatch: 'the bytes on chain are not this rule, so the circuit was never evaluated.',
 };
 
-export function Verify({ initialRuleId, rules, connecting }: { initialRuleId: string | null; rules: RuleView[]; connecting: boolean }) {
+export function Verify({ initialRuleId, rules, connecting, go }: { initialRuleId: string | null; rules: RuleView[]; connecting: boolean; go: (p: 'verify', ...rest: string[]) => void }) {
   // #verify/DET-… opens that receipt; #verify/<ruleId> pre-selects a version
   const openingReceipt = initialRuleId?.startsWith('DET-') ? initialRuleId : null;
   const [ruleId, setRuleId] = useState(openingReceipt ? PUBLISHED_RULE_ID : (initialRuleId ?? PUBLISHED_RULE_ID));
@@ -33,6 +33,8 @@ export function Verify({ initialRuleId, rules, connecting }: { initialRuleId: st
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [res, setRes] = useState<VerifyResult | null>(null);
+  // the seed's determinations — the right panel shows these until you run one
+  const [recent, setRecent] = useState<DeterminationRow[]>([]);
 
   const rule = rules.find((r) => r.ruleId === ruleId);
 
@@ -62,6 +64,13 @@ export function Verify({ initialRuleId, rules, connecting }: { initialRuleId: st
   // Guard: React StrictMode double-invokes effects in development — without
   // this, opening a permalink would write the determination to the ledger twice.
   const opened = useRef<string | null>(null);
+  useEffect(() => {
+    if (openingReceipt) return; // the permalink path owns the panel
+    api<{ items: DeterminationRow[] }>('/api/determinations?limit=12')
+      .then((r) => setRecent(r.items))
+      .catch(() => setRecent([]));
+  }, []);
+
   useEffect(() => {
     if (!openingReceipt || opened.current === openingReceipt) return;
     opened.current = openingReceipt;
@@ -193,13 +202,47 @@ export function Verify({ initialRuleId, rules, connecting }: { initialRuleId: st
 
       {/* right: the receipt */}
       <div className="space-y-4">
-        {!res && !busy && (
-          <div className="card flex h-full min-h-[300px] flex-col items-center justify-center px-6 py-12 text-center">
-            <BadgeCheck size={36} className="text-slate-600" />
-            <h3 className="mt-3 font-display text-lg font-bold">No determination yet</h3>
-            <p className="mt-1 max-w-sm text-[13px] text-muted">
-              Pick a vector and run it. The receipt has a permalink, and every hash and command on it can be copied.
-            </p>
+        {!res && !busy && !openingReceipt && (
+          <div className="card px-5 py-4">
+            <div className="flex items-center justify-between">
+              <p className="text-[13px] font-semibold text-ink">
+                {recent.length
+                  ? `${recent.length} determinations have already been made — open any one and recompute it live.`
+                  : 'No determinations yet on this install.'}
+              </p>
+            </div>
+            <div className="mt-3 space-y-1.5">
+              {recent.map((row) => {
+                const receipt = `DET-${row.seq}-${row.ledgerHash.slice(0, 8)}`;
+                const flags = [row.disabledMember && 'd', row.govtEmployee && 'g', row.govtEmployeeSpouse && 's', row.largeLandholder && 'l']
+                  .filter(Boolean)
+                  .join('');
+                return (
+                  <button
+                    key={row.seq}
+                    className="flex w-full items-center justify-between gap-3 rounded-lg border border-edge bg-raised px-3 py-2 text-left transition-colors hover:border-accent/50"
+                    onClick={() => go('verify', receipt)}
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <DecisionPill decision={row.decision} />
+                      <span className="text-[12px] text-muted">
+                        pmt <b className="text-ink">{row.pmt}</b>
+                        {flags && <span className="ml-1 font-mono text-[10.5px] text-muted">[{flags}]</span>}
+                      </span>
+                    </span>
+                    <span className="flex shrink-0 items-center gap-2 font-mono text-[11px] text-muted">
+                      {row.ruleId.replace('BISP-KAFAALAT-V2', 'V2')}
+                      <span className="text-accent">{receipt}</span>
+                    </span>
+                  </button>
+                );
+              })}
+              {recent.length === 0 && (
+                <p className="text-[13px] text-muted">
+                  Pick a vector and run it. The receipt has a permalink, and every hash and command on it can be copied.
+                </p>
+              )}
+            </div>
           </div>
         )}
         {busy && !res && (

@@ -261,6 +261,19 @@ export async function runSweep(
   const summary = summaryFromRow(
     db.prepare<[number], SweepRow>('SELECT * FROM sweeps WHERE sweepId = ?').get(sweepId)!,
   );
+  // Retention: the sweep is deterministic, so an old one adds nothing a
+  // re-run cannot produce — keep the latest few per rule so the table cannot
+  // grow without bound under a judge's cursor.
+  const keep = Number(process.env.SWEEP_RETAIN_PER_RULE ?? (process.env.PUBLIC_DEMO ? 1 : 5));
+  db.prepare(
+    `DELETE FROM counterexamples WHERE ruleId = ? AND sweepId NOT IN (
+       SELECT sweepId FROM sweeps WHERE ruleId = ? ORDER BY sweepId DESC LIMIT ?)`,
+  ).run(rule.ruleId, rule.ruleId, keep);
+  db.prepare(
+    `DELETE FROM sweeps WHERE ruleId = ? AND sweepId NOT IN (
+       SELECT sweepId FROM sweeps WHERE ruleId = ? ORDER BY sweepId DESC LIMIT ?)`,
+  ).run(rule.ruleId, rule.ruleId, keep);
+
   append('sweep', {
     sweepId,
     ruleId: rule.ruleId,

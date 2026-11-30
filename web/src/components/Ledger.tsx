@@ -46,6 +46,17 @@ export function Ledger({ focusSeq, health }: { focusSeq: string | null; health: 
     if (focusSeq) setOpen(Number(focusSeq));
   }, [focusSeq]);
 
+  // The poll uses the memoized verification; this forces a full recompute —
+  // the strong guarantee, on demand.
+  const [verifying, setVerifying] = useState(false);
+  const verifyNow = () => {
+    setVerifying(true);
+    api<{ verification: { intact: boolean; brokenAt?: number; length: number } }>('/api/ledger/verify?force=1')
+      .then((r) => setVerification(r.verification))
+      .catch(() => undefined)
+      .finally(() => setVerifying(false));
+  };
+
   const anchor = health?.anchor ?? null;
 
   return (
@@ -62,7 +73,17 @@ export function Ledger({ focusSeq, health }: { focusSeq: string | null; health: 
             </div>
           </div>
         </div>
-        <StatusPill status={verification?.intact ? 'INTACT' : verification ? 'BROKEN' : 'PENDING'} />
+        <div className="flex flex-col items-end gap-1.5">
+          <StatusPill status={verification?.intact ? 'INTACT' : verification ? 'BROKEN' : 'PENDING'} />
+          <button
+            className="text-[10.5px] text-accent hover:underline disabled:opacity-40"
+            onClick={verifyNow}
+            disabled={verifying || loading}
+            title="Recompute every hash right now — bypasses the memoized fast path"
+          >
+            {verifying ? 'recomputing…' : 'verify now — full recompute'}
+          </button>
+        </div>
       </div>
 
       {/* anchoring: the chain proves consistency; an anchor proves time */}

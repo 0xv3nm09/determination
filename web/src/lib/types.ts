@@ -249,6 +249,21 @@ export type RuleVector = {
   largeLandholder: boolean;
 };
 
+/** A row of GET /api/determinations — the seeded/real record behind a receipt. */
+export interface DeterminationRow {
+  seq: number;
+  ts: number;
+  pmt: number;
+  disabledMember: number;
+  govtEmployee: number;
+  govtEmployeeSpouse: number;
+  largeLandholder: number;
+  decision: string;
+  withholdReason: string | null;
+  ruleId: string;
+  ledgerHash: string;
+}
+
 export interface RecomputeResult {
   row: Record<string, unknown>;
   ruleId: string;

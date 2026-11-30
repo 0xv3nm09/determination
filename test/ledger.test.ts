@@ -49,11 +49,28 @@ describe('the evidence ledger', () => {
   });
 
   it('detects an edited payload — and only from there on', () => {
+    // in real life the health poll verifies continuously — that is what
+    // populates the memoized fast path before anything is tampered with
+    expect(verifyChain()).toEqual({ intact: true, length: 5 });
     db.prepare("UPDATE ledger SET payload = replace(payload, 'entry 3', 'entry THREE') WHERE seq = 3").run();
-    expect(verifyChain()).toEqual({ intact: false, brokenAt: 3, length: 5 });
+    // documented caveat: the memoized path is keyed on count + head, and a
+    // mid-row edit changes neither — the cached result stands until an
+    // append or a forced recompute
+    expect(verifyChain()).toEqual({ intact: true, length: 5 });
+    expect(verifyChain({ force: true })).toEqual({ intact: false, brokenAt: 3, length: 5 });
     expect(chainHeadAt(2)).toBe(row(2)!.hash); // still verifiable before the break
     expect(chainHeadAt(3)).toBeNull();
     expect(chainHeadAt(5)).toBeNull();
+  });
+
+  it('the next append invalidates the memoized result', () => {
+    expect(verifyChain()).toEqual({ intact: true, length: 5 }); // the poll populates the fast path
+    db.prepare("UPDATE ledger SET payload = replace(payload, 'entry 3', 'entry THREE') WHERE seq = 3").run();
+    expect(verifyChain().intact).toBe(true); // the cached fast path
+    const added = append('after-tamper', {});
+    // the append re-chains from the stored head — it does not repair the break
+    expect(added.prevHash).toBe(row(5)!.hash);
+    expect(verifyChain().intact).toBe(false);
   });
 
   it('detects a forged hash', () => {

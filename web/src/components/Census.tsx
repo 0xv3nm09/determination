@@ -126,7 +126,7 @@ export function Census({ initialProcessor, initialCircuitId }: { initialProcesso
                       {c.nIn}→{c.nOut}
                     </td>
                     <td className="px-4 py-2 font-mono">{c.gateCount}</td>
-                    <td className="px-4 py-2">{c.nState > 0 ? <span className="text-amber">latch ×{c.nState}</span> : '—'}</td>
+                    <td className="px-4 py-2">{c.nState > 0 ? <span className="text-amber">latch ×{c.nState}</span> : <span className="text-muted">combinational</span>}</td>
                     <td className="px-4 py-2 font-mono text-[11px] text-muted">{short(c.netlistSha256, 10)}</td>
                   </tr>
                 ))}
