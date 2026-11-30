@@ -88,7 +88,12 @@ export default function App() {
   }, [page, params.join('/')]);
 
   useEffect(() => {
-    const refresh = () => api<Health>('/api/health').then(setH).catch(() => setH({ ok: false }));
+    const refresh = () =>
+    api<Health>('/api/health').then((r) => {
+      if (r.ok) setH(r);
+      else if (r.stale) setH({ ...(r.stale as Health), unverified: true });
+      else setH(r);
+    }).catch(() => setH({ ok: false }));
     refresh();
     const t = setInterval(refresh, 20_000);
     return () => clearInterval(t);
@@ -103,7 +108,7 @@ export default function App() {
   /** nothing has answered yet — as distinct from an API that answered with a failure */
   const connecting = h === null;
   const live = rules.filter((r) => r.circuit.status === 'live').length;
-  const stale = !h?.ok && h?.stale !== undefined;
+  const stale = h?.unverified === true || (!h?.ok && h?.stale !== undefined);
 
   return (
     <div className="min-h-screen">

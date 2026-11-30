@@ -149,6 +149,8 @@ export interface Rehearsal {
 export interface Health {
   /** absent only while the first response is still on its way */
   ok?: boolean;
+  /** true when this data comes from the last-good snapshot, not the live chain */
+  unverified?: boolean;
   chainId?: number;
   block?: { number: string; hash: string; ts: number };
   factory?: { address: string; cpuCount: string; sealed: boolean };
@@ -160,6 +162,7 @@ export interface Health {
     drift: { value: string | null; readStatus: 'ok' | 'not_proxy' | 'read_failed'; baseline: string | null; changed: boolean };
   };
   integrity?: { ok: boolean; problems: string[] };
+  records?: { determinations: number; sweeps: number; ledgerEntries: number };
   registry?: RuleView;
   rules?: RuleView[];
   fr02?: Record<string, Fr02State>;

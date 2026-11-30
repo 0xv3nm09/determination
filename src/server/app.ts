@@ -188,9 +188,16 @@ async function computeHealth(anchor: Promise<AnchorStatus>) {
   for (const r of rules) {
     if (r.circuit.status === 'live') fr02[r.ruleId] = await ensureNetlistVerified(r);
   }
+  const records = {
+    determinations: (db.prepare<[], { n: number }>('SELECT COUNT(*) AS n FROM determinations').get() ?? { n: 0 }).n,
+    sweeps: (db.prepare<[], { n: number }>('SELECT COUNT(DISTINCT sweepId) AS n FROM sweeps').get() ?? { n: 0 }).n,
+    ledgerEntries: (db.prepare<[], { n: number }>('SELECT COUNT(*) AS n FROM ledger').get() ?? { n: 0 }).n,
+  };
+
   return {
     ok: true,
     chainId,
+    records,
     block: { number: head.number.toString(), hash: head.hash, ts: Number(head.timestamp) * 1000 },
     factory: { address: FACTORY, cpuCount: cpuCount.toString(), sealed },
     processor: {
