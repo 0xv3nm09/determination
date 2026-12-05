@@ -1,17 +1,11 @@
 import { useEffect, useState } from 'react';
 import { BookOpen, ChevronDown, Cpu, FlaskConical, Loader2, ShieldAlert } from 'lucide-react';
 import type { Page } from '../App';
-import { CUT_ONLY_RULE_ID, PUBLISHED_RULE_ID, api, fmt, ruleOptionLabel, short, type Health, type RuleView, type TapeoutPlan } from '../lib/types';
+import { CUT_ONLY_RULE_ID, OKLINK, PUBLISHED_RULE_ID, api, fmt, ruleOptionLabel, short, type Health, type RuleView, type TapeoutPlan } from '../lib/types';
 import { decodeNetlist, describeGates } from '../lib/netlist';
 import { CopyBtn } from './CopyBtn';
 import { CircuitPill, Kicker, RuleLabelPill, StatusPill } from './StatusPill';
 import { SourcingNotice } from './SourcingNotice';
-
-const oklink = {
-  address: (a: string) => `https://www.oklink.com/x-layer/address/${a}`,
-  tx: (h: string) => `https://www.oklink.com/x-layer/tx/${h}`,
-  block: (h: string) => `https://www.oklink.com/x-layer/block/${h}`,
-};
 
 /**
  * The registry — every claim about the rule comes from /api/registry and
@@ -184,9 +178,9 @@ export function Registry({ rules, health, go }: { rules: RuleView[]; health: Hea
         {live ? (
           <div className="mt-3 grid min-w-0 gap-5 text-[12px] md:grid-cols-2">
             <div>
-              <Row k="processor" v={short(rule.circuit.processor ?? '', 14)} copy={rule.circuit.processor ?? undefined} link={rule.circuit.processor ? oklink.address(rule.circuit.processor) : undefined} />
+              <Row k="processor" v={short(rule.circuit.processor ?? '', 14)} copy={rule.circuit.processor ?? undefined} link={rule.circuit.processor ? OKLINK.address(rule.circuit.processor) : undefined} />
               <Row k="circuit id" v={rule.circuit.circuitId !== null ? `#${rule.circuit.circuitId}` : '—'} />
-              <Row k="tape-out tx" v={rule.circuit.tapeoutTx ? short(rule.circuit.tapeoutTx, 12) : '—'} copy={rule.circuit.tapeoutTx ?? undefined} link={rule.circuit.tapeoutTx ? oklink.tx(rule.circuit.tapeoutTx) : undefined} />
+              <Row k="tape-out tx" v={rule.circuit.tapeoutTx ? short(rule.circuit.tapeoutTx, 12) : '—'} copy={rule.circuit.tapeoutTx ?? undefined} link={rule.circuit.tapeoutTx ? OKLINK.tx(rule.circuit.tapeoutTx) : undefined} />
               {rule.circuit.problem && <div className="mt-2 text-[11px] text-danger">{rule.circuit.problem}</div>}
             </div>
             <div>
@@ -217,7 +211,7 @@ export function Registry({ rules, health, go }: { rules: RuleView[]; health: Hea
                 <>
                   {quote && (
                     <>
-                      <Row k="processor" v={short(quote.processor, 14)} copy={quote.processor} link={oklink.address(quote.processor)} />
+                      <Row k="processor" v={short(quote.processor, 14)} copy={quote.processor} link={OKLINK.address(quote.processor)} />
                       <Row k="tape-out fee" v={`${quote.fees.tapeout.okb} OKB`} />
                       <Row k={`${quote.circuit.gates} NAND transistors`} v={`${quote.fees.mintValue.okb} OKB`} />
                       <Row k="protocol fee" v={`${quote.fees.protocolFee.okb} OKB`} />

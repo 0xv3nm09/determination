@@ -307,6 +307,24 @@ export async function buildApp(): Promise<FastifyInstance> {
     trustProxy: /^(1|true|yes|on)$/i.test(process.env.TRUST_PROXY ?? ''),
   });
 
+  /**
+   * Baseline response headers. No dependency: four headers, set once. The app
+   * loads no third-party script, so the policy can be strict about where code
+   * and connections may come from.
+   */
+  app.addHook('onSend', async (req, reply, payload) => {
+    reply.header('x-content-type-options', 'nosniff');
+    reply.header('referrer-policy', 'no-referrer');
+    reply.header('x-frame-options', 'DENY');
+    if (!req.url.startsWith('/api')) {
+      reply.header(
+        'content-security-policy',
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+      );
+    }
+    return payload;
+  });
+
   // ---------- status ----------
   app.get('/api/health', async () => {
     try {
@@ -362,8 +380,18 @@ export async function buildApp(): Promise<FastifyInstance> {
     return { verification: verifyChain(), items: entries(Math.min(Number(q.limit ?? 100) || 100, 500)) };
   });
 
-  /** The whole chain, oldest first — for third-party verification and anchor checks. */
-  app.get('/api/ledger/export', async () => ({ verification: verifyChain(), items: entries(1_000_000).reverse() }));
+  /**
+   * The whole chain, oldest first — for third-party verification and anchor
+   * checks. Capped and rate limited: it is the one route that serializes every
+   * entry, and the standalone verifier fetches it.
+   */
+  app.get('/api/ledger/export', async (req, reply) => {
+    if (rateLimited(`export:${req.ip}`, 10)) return reply.code(429).send({ error: 'rate limit — the full export is capped per minute' });
+    const limit = Number(process.env.LEDGER_EXPORT_MAX ?? 200_000);
+    const items = entries(limit).reverse();
+    const verification = verifyChain();
+    return { verification, items, truncated: verification.length > items.length };
+  });
 
   /** The strict guarantee on demand: bypasses the memoized verify cache. */
   app.get('/api/ledger/verify', async (req) => {

@@ -309,8 +309,8 @@ export function Home({ health, go }: { health: Health | null; go: (p: Page, ...r
                           cutOnly.eligibleProfiles - published.eligibleProfiles
                         ).toLocaleString()}`
                       : 'The three exclusions were not found in BISP’s published pages; the registry says so wherever the rule is shown',
-                    gapTarget(cutOnly, published) ? 'Drift → published vs cut-offs only' : 'Registry → where this stands',
-                    gapTarget(cutOnly, published) ? 'drift' : 'registry',
+                    canShowGap(cutOnly, published) ? 'Drift → published vs cut-offs only' : 'Registry → where this stands',
+                    canShowGap(cutOnly, published) ? 'drift' : 'registry',
                   ],
                   [
                     'A decision is reproducible forever',
@@ -431,8 +431,8 @@ export function Home({ health, go }: { health: Health | null; go: (p: Page, ...r
   );
 }
 
-/** deep-link target for the sourcing gap: drift when both versions exist, registry otherwise */
-function gapTarget(cutOnly: RuleView | undefined, published: RuleView | undefined): boolean {
+/** Can the sourcing gap be deep-linked to Drift? Only with both versions compiled. */
+function canShowGap(cutOnly: RuleView | undefined, published: RuleView | undefined): boolean {
   return Boolean(cutOnly && published);
 }
 

@@ -52,6 +52,14 @@ export function Counterexamples({ initialRuleId, rules, go }: { initialRuleId: s
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const [traced, setTraced] = useState<number | null>(null);
+  /**
+   * A clean sweep has no disagreement rows, so the default view is 'all' — and
+   * 'all' is 1,616 rows, each with a stateful copy button. Render a page of
+   * them and let the reader ask for the rest; the CSV is the complete log
+   * either way.
+   */
+  const [showAll, setShowAll] = useState(false);
+  const PAGE = 200;
 
   const rule = rules.find((r) => r.ruleId === ruleId);
   const live = rule?.circuit.status === 'live';
@@ -64,6 +72,7 @@ export function Counterexamples({ initialRuleId, rules, go }: { initialRuleId: s
       );
       setSummary(r.latest);
       setRows(r.rows);
+      setShowAll(false);
       setErr(null);
     } catch (e) {
       setErr((e as Error).message);
@@ -233,7 +242,7 @@ export function Counterexamples({ initialRuleId, rules, go }: { initialRuleId: s
                   </tr>
                 </thead>
                 <tbody className="font-mono">
-                  {rows.map((r) => (
+                  {(showAll ? rows : rows.slice(0, PAGE)).map((r) => (
                     <Fragment key={r.id}>
                     <tr className={`border-t border-edge/50 hover:bg-accent/5 ${traced === r.id ? 'bg-accent/5' : ''}`}>
                       <td className="px-4 py-1.5">{r.pmt}</td>
@@ -279,9 +288,15 @@ export function Counterexamples({ initialRuleId, rules, go }: { initialRuleId: s
               </table>
             </div>
           )}
-          {summary && rows.length > 0 && rows.length < summary.total && (
-            <div className="border-t border-edge/60 px-4 py-2 text-[11px] text-muted">
-              Showing {fmt(rows.length)} of {fmt(summary.total)}. The full log is in the CSV.
+          {rows.length > PAGE && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-edge/60 px-4 py-2 text-[11px] text-muted">
+              <span>
+                Showing {fmt(showAll ? rows.length : PAGE)} of {fmt(rows.length)}
+                {summary && rows.length < summary.total ? ` (of ${fmt(summary.total)} swept)` : ''}. The full log is in the CSV.
+              </span>
+              <button className="text-accent hover:underline" onClick={() => setShowAll((s) => !s)}>
+                {showAll ? `show the first ${PAGE}` : `show all ${fmt(rows.length)} rows`}
+              </button>
             </div>
           )}
         </div>

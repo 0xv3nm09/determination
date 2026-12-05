@@ -282,8 +282,9 @@ function Receipt({ res, rules, record }: { res: VerifyResult; rules: RuleView[];
   const [showCommands, setShowCommands] = useState(false);
   const [showTrace, setShowTrace] = useState(false);
   useEffect(() => setShowTrace(false), [res.receipt]);
-  const live = res.corroboration !== null;
   const circuit = rules.find((r) => r.ruleId === res.rule.ruleId)?.circuit ?? null;
+  /** whether the chain was consulted for THIS determination */
+  const live = res.corroboration !== null;
   const replay: Replay | null =
     live && circuit?.processor && circuit.circuitId !== null
       ? replayCommands({ processor: circuit.processor, circuitId: circuit.circuitId, packed: res.packed, blockHash: res.block.hash })
@@ -319,7 +320,9 @@ function Receipt({ res, rules, record }: { res: VerifyResult; rules: RuleView[];
         <div className="flex flex-wrap items-center gap-3">
           <DecisionPill decision={res.decision} />
           <RuleLabelPill label={res.rule.label} ruleId={res.rule.ruleId} />
-          <CircuitPill status={live ? 'live' : 'compiled'} />
+          {/* The circuit's own status, not whether this call reached the
+              chain: an RPC failure on a live rule must not relabel it. */}
+          <CircuitPill status={circuit?.status ?? (live ? 'live' : 'compiled')} />
         </div>
         {res.decision === 'WITHHELD' && (
           <p className="mt-3 flex items-start gap-2 rounded-lg border border-amber/40 bg-amber/10 px-3 py-2 text-[12px] text-amber" role="alert">
