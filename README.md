@@ -34,7 +34,7 @@ Both versions are in the registry as compiled circuits, and the Drift page lists
 |---|---|---|
 | Connected to X Layer; factory ABI; OrderGuard registered | **verified on mainnet** | `npm run gates` → day 1 |
 | Processor ABI; `eval()` truth table; EIP-1898 pinned reads | **verified on mainnet** | day 2 |
-| Local engine = on-chain `eval()` | **verified on mainnet**: 25 of 25 combinational circuits on OrderGuard, every swept vector (up to 33 inputs, 119 gates); decode → encode round-trips byte-exact. The 4 latch circuits round-trip only | differential |
+| Local engine = on-chain `eval()` | **verified on mainnet**: every combinational circuit on OrderGuard, on every vector the chain answered — exhaustively at ≤ 8 inputs, and for wider ones 256 enumerated vectors plus 64 seeded full-width random vectors, so the swept set is not one corner of the space. Decode → encode round-trips byte-exact; latch circuits round-trip only. The circuit counts are in `evidence/gates.json`, not typed here, because OrderGuard grows | differential |
 | A whole sweep pinned to one block, on the public RPC | **verified on mainnet**: all 256 input vectors of an existing 8-input circuit evaluated at one block hash, 256 of 256 equal to the local engine, in 8.1 s | chain-sweep |
 | Each version's circuit = its independently written reference | **verified locally**: 1,616 of 1,616 vectors, every version | bisp; `npm test` |
 | The description shares nothing with the compiler | **enforced** by an import-graph guard | description-isolation |
@@ -63,7 +63,7 @@ Then, in order, the three things worth seeing:
 3. **`#receipt/<id>`** — copy the `eth_call` and run it yourself against any X Layer node. `eval()` is
    a free read; you need nothing from us.
 
-Want the proof rather than the product? `npm test` (179 tests, no network) and `npm run gates` (six
+Want the proof rather than the product? `npm test` (205 tests, no network) and `npm run gates` (six
 gates, live against X Layer mainnet, about two minutes).
 
 ## The registry — rules as data
@@ -133,14 +133,17 @@ The server picks the circuit up from that file and turns on FR-02, FR-04 and the
 
 ```bash
 npm install
-npm test                # 179 tests, no network
+npm test                # 205 tests, no network
 npm run gates           # the six mainnet gates; writes evidence/gates.json (~5 min)
 npm run build:web       # the UI
 npm run seed            # cold start: a sweep per version + 12 pinned determinations + the census
 npm start               # http://127.0.0.1:19600
 ```
 
-Environment (all optional; see `.env.example`): `PORT`, `HOST`, `X_LAYER_RPC`, `RATE_LIMIT_PER_MIN`.
+Environment (all optional; see `.env.example`): `PORT`, `HOST`, `X_LAYER_RPC`, `RATE_LIMIT_PER_MIN`,
+`TRUST_PROXY` (set it to `1` **only** behind a reverse proxy — without it every visitor shares the
+proxy's address and one person's sweep rate-limits everyone else; with it and no proxy in front, a
+caller can spoof `X-Forwarded-For` and mint a fresh bucket per request).
 
 ### Rehearse everything for free, on a local fork of mainnet
 
@@ -180,7 +183,7 @@ src/
   server/       app · verify (determination engine) · ledger · sweep · drift · anchor · census · seed · db
   anchor/       cli (deploy, anchor, rehearse)
 contracts/     LedgerAnchor.sol
-test/           179 tests
+test/           205 tests
 evidence/       gates.json, rehearsal runs, the unsigned tape-out plan
 docs/           architecture · evidence · results · tapeout · diagrams · feedback · deploy
 web/            React + Vite + Tailwind — eight pages

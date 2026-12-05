@@ -33,6 +33,8 @@ export function Verify({ initialRuleId, rules, connecting, go }: { initialRuleId
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [res, setRes] = useState<VerifyResult | null>(null);
+  /** set when this receipt was replayed from the record rather than issued now */
+  const [replay, setReplay] = useState<{ reproduced: boolean; recordedAt: number } | null>(null);
   // the seed's determinations — the right panel shows these until you run one
   const [recent, setRecent] = useState<DeterminationRow[]>([]);
 
@@ -47,6 +49,7 @@ export function Verify({ initialRuleId, rules, connecting, go }: { initialRuleId
     setRuleId(withRuleId);
     setBusy(true);
     setErr(null);
+    setReplay(null);
     try {
       const r = await api<VerifyResult>('/api/verify', { method: 'POST', body: JSON.stringify({ ...vector, ruleId: withRuleId }) });
       setRes(r);
@@ -75,21 +78,39 @@ export function Verify({ initialRuleId, rules, connecting, go }: { initialRuleId
     if (!openingReceipt || opened.current === openingReceipt) return;
     opened.current = openingReceipt;
     (async () => {
+      setBusy(true);
       try {
         const r = await api<RecomputeResult>(`/api/determinations/${openingReceipt}`);
         const row = r.row;
-        await run(
-          {
-            pmt: Number(row.pmt),
-            disabledMember: Number(row.disabledMember) === 1,
-            govtEmployee: Number(row.govtEmployee) === 1,
-            govtEmployeeSpouse: Number(row.govtEmployeeSpouse) === 1,
-            largeLandholder: Number(row.largeLandholder) === 1,
-          },
-          r.ruleId ?? PUBLISHED_RULE_ID,
-        );
+        const vector = {
+          pmt: Number(row.pmt),
+          disabledMember: Number(row.disabledMember) === 1,
+          govtEmployee: Number(row.govtEmployee) === 1,
+          govtEmployeeSpouse: Number(row.govtEmployeeSpouse) === 1,
+          largeLandholder: Number(row.largeLandholder) === 1,
+        };
+        setPmt(vector.pmt);
+        setDisabled(vector.disabledMember);
+        setGovt(vector.govtEmployee);
+        setSpouse(vector.govtEmployeeSpouse);
+        setLand(vector.largeLandholder);
+        setRuleId(r.ruleId ?? PUBLISHED_RULE_ID);
+        if (r.replay) {
+          // Opening a shared receipt must not ISSUE anything. This used to
+          // re-POST /api/verify, so every viewer of a link appended another
+          // ledger entry and the same receipt was never the same twice. The
+          // record is rebuilt and its verdict recomputed instead.
+          setRes(r.replay);
+          setReplay({ reproduced: r.replay.reproduced, recordedAt: r.replay.recordedAt });
+        } else {
+          // Seeded while the chain was unreachable, so no verdict was ever
+          // recorded. That one is determined live, as the seed note says.
+          await run(vector, r.ruleId ?? PUBLISHED_RULE_ID);
+        }
       } catch (e) {
         setErr(`could not open receipt ${openingReceipt} — ${(e as Error).message}`);
+      } finally {
+        setBusy(false);
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -250,14 +271,14 @@ export function Verify({ initialRuleId, rules, connecting, go }: { initialRuleId
             <Loader2 size={28} className="animate-spin text-accent" />
           </div>
         )}
-        {res && <Receipt res={res} rules={rules} />}
+        {res && <Receipt res={res} rules={rules} record={replay} />}
       </div>
     </div>
   );
 }
 
 /** Everything a receipt shows, and nothing it cannot back. */
-function Receipt({ res, rules }: { res: VerifyResult; rules: RuleView[] }) {
+function Receipt({ res, rules, record }: { res: VerifyResult; rules: RuleView[]; record?: { reproduced: boolean; recordedAt: number } | null }) {
   const [showCommands, setShowCommands] = useState(false);
   const [showTrace, setShowTrace] = useState(false);
   useEffect(() => setShowTrace(false), [res.receipt]);
@@ -271,6 +292,30 @@ function Receipt({ res, rules }: { res: VerifyResult; rules: RuleView[] }) {
   return (
     <>
       <div className={`card card-gradient animate-fadeUp overflow-hidden px-6 py-6 ${res.decision === 'ELIGIBLE' ? 'border-ok/40' : res.decision === 'WITHHELD' ? 'border-amber/40' : 'border-danger/40'}`}>
+        {record && (
+          <div
+            className={`mb-3 flex items-start gap-2 rounded-lg border px-3 py-2 text-[12px] ${
+              record.reproduced ? 'border-ok/40 bg-ok/10 text-ok' : 'border-danger/40 bg-danger/10 text-danger'
+            }`}
+            role="status"
+          >
+            {record.reproduced ? <BadgeCheck size={14} className="mt-0.5 shrink-0" /> : <AlertTriangle size={14} className="mt-0.5 shrink-0" />}
+            <span>
+              {record.reproduced ? (
+                <>
+                  <b>Recomputed from the record and still matches.</b> This receipt was issued on{' '}
+                  {new Date(record.recordedAt).toLocaleString()}; the verdict above was re-derived from its stored inputs just now. Opening
+                  this link issues nothing and appends nothing.
+                </>
+              ) : (
+                <>
+                  <b>Does NOT recompute.</b> The verdict recorded on {new Date(record.recordedAt).toLocaleString()} is not what these inputs
+                  produce now. Either the rule version changed under the record or the record is wrong — treat it as unreliable.
+                </>
+              )}
+            </span>
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-3">
           <DecisionPill decision={res.decision} />
           <RuleLabelPill label={res.rule.label} ruleId={res.rule.ruleId} />

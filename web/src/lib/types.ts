@@ -287,6 +287,14 @@ export interface DeterminationRow {
   ledgerHash: string;
 }
 
+/** A recorded receipt, rebuilt from the ledger with its verdict recomputed now. */
+export interface ReplayResult extends VerifyResult {
+  replayed: true;
+  /** does the recorded verdict still recompute from its own inputs? */
+  reproduced: boolean;
+  recordedAt: number;
+}
+
 export interface RecomputeResult {
   row: Record<string, unknown>;
   ruleId: string;
@@ -294,6 +302,8 @@ export interface RecomputeResult {
   withheld: boolean;
   withholdReason: string | null;
   recomputed: { decision: 'ELIGIBLE' | 'NOT_ELIGIBLE'; localOut: number; matches: boolean | null };
+  /** null only for a vector seeded with no verdict — that one is determined live */
+  replay: ReplayResult | null;
 }
 
 export interface TapeoutPlan {

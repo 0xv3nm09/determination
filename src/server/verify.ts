@@ -374,6 +374,80 @@ export interface RecomputeResult {
   withholdReason: WithholdReason | null;
   /** matches is null when no verdict was recorded (an offline-seeded vector) */
   recomputed: { decision: Verdict; localOut: number; matches: boolean | null };
+  /**
+   * The receipt as recorded, with its decision recomputed from the stored
+   * inputs right now. Null only for a vector seeded while the chain was
+   * unreachable, which has no recorded verdict to replay — those are
+   * determined live instead.
+   */
+  replay: ReplayResult | null;
+}
+
+export interface ReplayResult extends Omit<DeterminationResult, 'receipt'> {
+  receipt: string;
+  /** recomputed from the stored inputs — nothing was issued and nothing appended */
+  replayed: true;
+  /** does the recorded verdict still recompute from its own inputs? */
+  reproduced: boolean;
+  recordedAt: number;
+}
+
+/**
+ * Rebuild a receipt from the record, recomputing the decision as it goes.
+ *
+ * A permalink used to re-POST /api/verify, which issued a NEW determination
+ * and appended a NEW ledger entry every time anyone opened a shared link —
+ * so the integrity artifact filled with duplicates of whatever got shared
+ * most, and a receipt was never the same twice. The ledger entry's payload is
+ * the authoritative record of what ran, so the receipt is served from that,
+ * with the verdict recomputed now and compared.
+ */
+function replayFrom(row: Record<string, unknown>, rule: CompiledRule, recomputed: RecomputeResult['recomputed']): ReplayResult | null {
+  const seq = Number(row.seq);
+  const led = db
+    .prepare<[number], { kind: string; payload: string; prevHash: string; hash: string; ts: number }>(
+      'SELECT kind, payload, prevHash, hash, ts FROM ledger WHERE seq = ?',
+    )
+    .get(seq);
+  // Only a real determination can be replayed: an offline seed recorded no
+  // verdict, and inventing one here is the one thing this must never do.
+  if (!led || led.kind !== 'determination') return null;
+  const p = JSON.parse(led.payload) as Record<string, unknown>;
+  const v: BispVector = {
+    pmt: Number(row.pmt),
+    disabledMember: Number(row.disabledMember) === 1,
+    govtEmployee: Number(row.govtEmployee) === 1,
+    govtEmployeeSpouse: Number(row.govtEmployeeSpouse) === 1,
+    largeLandholder: Number(row.largeLandholder) === 1,
+  };
+  const packed = packBisp(v);
+  const storedDecision = String(row.decision) as Decision;
+  return {
+    decision: storedDecision,
+    withholdReason: (row.withholdReason as WithholdReason | null) ?? null,
+    rule: { ruleId: rule.ruleId, label: rule.label, title: rule.version.title },
+    vector: unpackBisp(packed),
+    packed,
+    localDecision: recomputed.decision,
+    localOutputBits: Array.isArray(p.localOutputBits) ? (p.localOutputBits as boolean[]) : [recomputed.localOut === 1],
+    netlistSha256: String(row.netlistSha256 ?? rule.netlistSha256),
+    gateCount: rule.gateCount,
+    byteLength: rule.byteLength,
+    block: { number: String(row.blockNumber ?? p.blockNumber ?? '0'), hash: String(row.blockHash ?? p.blockHash ?? '') },
+    // The engine attestation is a live claim about the evaluator, not about
+    // this determination, so it is read fresh rather than frozen into the row.
+    attestation: engineAttestation(),
+    liveness: (p.liveness as DeterminationResult['liveness']) ?? null,
+    fr02: (p.fr02 as Fr02State | null) ?? null,
+    corroboration: (p.corroboration as DeterminationResult['corroboration']) ?? null,
+    ledgerHash: led.hash,
+    ledgerPrevHash: led.prevHash,
+    ledgerSeq: seq,
+    receipt: `DET-${seq}-${led.hash.slice(0, 8)}`,
+    replayed: true,
+    reproduced: recomputed.matches === true,
+    recordedAt: led.ts,
+  };
 }
 
 /**
@@ -405,16 +479,18 @@ export function reverify(idOrReceipt: string): RecomputeResult | null {
   const withheld = stored === 'WITHHELD';
   const localOut = decision === 'ELIGIBLE' ? 1 : 0;
   const noVerdict = stored === 'SEEDED_OFFLINE';
+  const recomputed = {
+    decision,
+    localOut,
+    matches: noVerdict ? null : withheld ? localOut === Number(row.localOut) : decision === stored,
+  };
   return {
     row,
     ruleId: rule.ruleId,
     label: rule.label,
     withheld,
     withholdReason: withheld ? ((row.withholdReason as WithholdReason | null) ?? 'disagreement') : null,
-    recomputed: {
-      decision,
-      localOut,
-      matches: noVerdict ? null : withheld ? localOut === Number(row.localOut) : decision === stored,
-    },
+    recomputed,
+    replay: noVerdict ? null : replayFrom(row, rule, recomputed),
   };
 }

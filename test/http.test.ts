@@ -193,6 +193,35 @@ describe('determinations over HTTP', () => {
     expect(list.items).toHaveLength(1);
   });
 
+  it('replays a shared receipt without issuing or appending anything', async () => {
+    // The permalink used to re-POST /api/verify, so every viewer of a shared
+    // link appended another ledger entry for the same vector and the same
+    // receipt was never the same twice. Replays the determination issued
+    // above rather than making one — a new POST would spend a rate-limit
+    // token the later tests budget for, which is itself the point: a replay
+    // costs nothing.
+    const row = json(await app.inject({ method: 'GET', url: '/api/determinations' })).items[0];
+    const receipt = `DET-${row.seq}-${String(row.ledgerHash).slice(0, 8)}`;
+    const before = json(await app.inject({ method: 'GET', url: '/api/ledger' })).verification.length;
+
+    const first = json(await app.inject({ method: 'GET', url: `/api/determinations/${receipt}` }));
+    const second = json(await app.inject({ method: 'GET', url: `/api/determinations/${receipt}` }));
+
+    expect(json(await app.inject({ method: 'GET', url: '/api/ledger' })).verification.length).toBe(before);
+
+    for (const r of [first, second]) {
+      expect(r.replay.replayed).toBe(true);
+      expect(r.replay.reproduced).toBe(true);
+      expect(r.replay.receipt).toBe(receipt); // the same receipt, every time
+      expect(r.replay.ledgerSeq).toBe(row.seq);
+      expect(r.replay.ledgerHash).toBe(row.ledgerHash);
+      expect(r.replay.decision).toBe(row.decision);
+      expect(r.replay.netlistSha256).toBe(row.netlistSha256);
+      expect(r.replay.block.hash).toBe(row.blockHash);
+    }
+    expect(second.replay).toEqual(first.replay);
+  });
+
   it('refuses malformed input with a reason', async () => {
     for (const payload of [{}, { ...vector, pmt: 101 }, { ...vector, pmt: '24' }, { ...vector, ruleId: 'NOPE' }]) {
       const r = await app.inject({ method: 'POST', url: '/api/verify', payload });
