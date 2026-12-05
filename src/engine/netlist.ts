@@ -38,7 +38,21 @@ export interface RefRecord {
 }
 export type NetlistRecord = NandRecord | LatchRecord | RefRecord;
 
-export class NetlistError extends Error {}
+export class NetlistError extends Error {
+  /**
+   * A stable discriminator, so callers can tell *why* a netlist could not be
+   * evaluated without matching on the message text. `UNSUPPORTED_REF` and
+   * `UNSUPPORTED_LATCH` mean the circuit is outside this evaluator's scope —
+   * they are a limit of the engine, NOT a disagreement with the chain, and a
+   * caller that conflates the two reports a counterexample it does not have.
+   */
+  readonly code?: 'UNSUPPORTED_REF' | 'UNSUPPORTED_LATCH';
+
+  constructor(message: string, code?: 'UNSUPPORTED_REF' | 'UNSUPPORTED_LATCH') {
+    super(message);
+    this.code = code;
+  }
+}
 
 export function decodeNetlist(hex: string): NetlistRecord[] {
   if (!hex.startsWith('0x')) throw new NetlistError('netlist must be 0x-prefixed');
@@ -154,10 +168,10 @@ export function runCombinational(records: NetlistRecord[], nIn: number, inputBit
     throw new NetlistError(`expected ${nIn} input bits, got ${inputBits.length}`);
   }
   if (records.some((r) => r.op === 1)) {
-    throw new NetlistError('sequential circuit — use on-chain step() semantics');
+    throw new NetlistError('sequential circuit — use on-chain step() semantics', 'UNSUPPORTED_LATCH');
   }
   if (records.some((r) => r.op === 2)) {
-    throw new NetlistError('netlist contains REF — resolve sub-circuits before local eval');
+    throw new NetlistError('netlist contains REF — resolve sub-circuits before local eval', 'UNSUPPORTED_REF');
   }
 
   const signals: boolean[] = [false, true]; // 0 → 0, 1 → 1

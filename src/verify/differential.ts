@@ -68,6 +68,7 @@ let pass = 0;
 let partial = 0;
 let roundtripOnly = 0;
 let fail = 0;
+let refUnsupported = 0;
 let unansweredTotal = 0;
 let randomTotal = 0;
 
@@ -188,13 +189,27 @@ for (let id = 1n; id <= nextId - 1n; id++) {
       console.log(`FAIL      ${shape}  roundtrip=${rtOk} evalMatch=${evalOk}`);
     }
   } catch (e) {
-    fail++;
-    console.log(`ERROR     c${id}: ${(e as Error).message.slice(0, 120)}`);
+    // A circuit this evaluator cannot run is a limit of the evaluator, not a
+    // counterexample against the chain. Composed circuits (REF) are the case
+    // that turns up in practice: anyone can tape one out onto OrderGuard, and
+    // this engine flattens nothing, so it cannot sweep them. Counting those as
+    // `fail` reported "disagrees with on-chain eval()" about a circuit that was
+    // never evaluated at all. They are counted and printed separately, and the
+    // gate's own detail line carries the number so the gap is visible wherever
+    // the artifact is read. Every other throw is still a failure.
+    if ((e as { code?: string }).code === 'UNSUPPORTED_REF') {
+      refUnsupported++;
+      console.log(`REF-SKIP  c${id}: composed circuit — this evaluator does not resolve sub-circuits`);
+    } else {
+      fail++;
+      console.log(`ERROR     c${id}: ${(e as Error).message.slice(0, 120)}`);
+    }
   }
 }
 
 console.log(
-  `\nDIFFERENTIAL RESULT: pass=${pass} partial=${partial} rtOnly=${roundtripOnly} fail=${fail}` +
+  `\nDIFFERENTIAL RESULT: pass=${pass} partial=${partial} rtOnly=${roundtripOnly} ` +
+    `refSkipped=${refUnsupported} fail=${fail}` +
     (unansweredTotal ? ` · ${unansweredTotal} reads unanswered after retry` : ''),
 );
 recordGate({
@@ -204,6 +219,9 @@ recordGate({
     fail > 0
       ? `${fail} circuit(s) disagree with on-chain eval() or failed to round-trip`
       : `decoder + evaluator + encoder: ${pass + partial} combinational circuits match eval() on every vector the chain answered` +
+        (refUnsupported
+          ? `; ${refUnsupported} composed circuit(s) NOT swept — this evaluator does not resolve REF sub-circuits`
+          : '') +
         (randomTotal ? `, including ${randomTotal} seeded full-width random vectors` : '') +
         `; round-trips byte-exact` +
         (partial ? `; ${partial} circuit(s) partial (${unansweredTotal} reads unanswered, no mismatch)` : ''),
@@ -212,6 +230,7 @@ recordGate({
     circuitsPass: pass,
     circuitsPartial: partial,
     circuitsRtOnly: roundtripOnly,
+    circuitsRefUnsupported: refUnsupported,
     circuitsFail: fail,
     randomVectors: randomTotal,
     unanswered: unansweredTotal,
