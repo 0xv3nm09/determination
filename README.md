@@ -45,7 +45,27 @@ Both versions are in the registry as compiled circuits, and the Drift page lists
 
 A rehearsal is strong evidence that a flow works. It is not a circuit on X Layer mainnet, and nothing in the app says otherwise.
 
-## For judges — run it in 60 seconds
+## For judges — no install at all
+
+Open [`verifier/index.html`](verifier/index.html) from this repository, straight off disk. One
+file, 29 KiB, no server, no build step, no dependency and no account. It carries the netlist bytes
+of every rule version, decodes them, evaluates them in your browser one NAND gate at a time, checks
+the answer against the rule written out independently *inside the page*, recomputes the netlist's
+SHA-256 with Web Crypto, calls X Layer's own `eval()` directly when a circuit is live, and will
+re-walk a ledger export's hash chain. It makes no request to any host but the RPC you choose —
+`view-source:` is the whole of it.
+
+That page is the strongest form of the claim this project makes: you do not have to trust the
+operator, and here is the operator removed from the path. Because it needs nothing but an RPC it can
+be served from any static host, or from a circuit's own container on TapeOut DeWEB.
+
+Rebuild it from the compiler at any time — the bytes are generated, never hand-copied:
+
+```bash
+npm run build:verifier
+```
+
+## For judges — run the whole product in 60 seconds
 
 ```bash
 npm install && npm run seed && npm run build:web && npm start   # http://127.0.0.1:19600
@@ -63,7 +83,7 @@ Then, in order, the three things worth seeing:
 3. **`#receipt/<id>`** — copy the `eth_call` and run it yourself against any X Layer node. `eval()` is
    a free read; you need nothing from us.
 
-Want the proof rather than the product? `npm test` (205 tests, no network) and `npm run gates` (six
+Want the proof rather than the product? `npm test` (210 tests, no network) and `npm run gates` (six
 gates, live against X Layer mainnet, about two minutes).
 
 ## The registry — rules as data
@@ -133,7 +153,7 @@ The server picks the circuit up from that file and turns on FR-02, FR-04 and the
 
 ```bash
 npm install
-npm test                # 205 tests, no network
+npm test                # 210 tests, no network
 npm run gates           # the six mainnet gates; writes evidence/gates.json (~5 min)
 npm run build:web       # the UI
 npm run seed            # cold start: a sweep per version + 12 pinned determinations + the census
@@ -183,7 +203,7 @@ src/
   server/       app · verify (determination engine) · ledger · sweep · drift · anchor · census · seed · db
   anchor/       cli (deploy, anchor, rehearse)
 contracts/     LedgerAnchor.sol
-test/           205 tests
+test/           210 tests
 evidence/       gates.json, rehearsal runs, the unsigned tape-out plan
 docs/           architecture · evidence · results · tapeout · diagrams · feedback · deploy
 web/            React + Vite + Tailwind — eight pages
@@ -219,6 +239,7 @@ web/            React + Vite + Tailwind — eight pages
 
 | Document | What it covers |
 |---|---|
+| [`docs/JUDGING.md`](docs/JUDGING.md) | Every claim mapped to the five judging criteria, with the thing to open or run for each — and what the project does not claim |
 | [`SYSTEM_CARD.md`](SYSTEM_CARD.md) | What the system decides, what it can never do, how that is enforced, and what it does not establish |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Zones, the decision path, module boundaries, the refusal contract, swap seams |
 | [`docs/EVIDENCE.md`](docs/EVIDENCE.md) | Every claim mapped to the command that re-establishes it, and where each number comes from |

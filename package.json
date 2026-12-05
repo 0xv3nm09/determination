@@ -21,7 +21,8 @@
     "anchor:rehearse": "tsx src/anchor/cli.ts rehearse",
     "anchor:deploy": "tsx src/anchor/cli.ts deploy",
     "anchor": "tsx src/anchor/cli.ts anchor",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "build:verifier": "tsx src/verifier/build.ts"
   },
   "keywords": [],
   "author": "",

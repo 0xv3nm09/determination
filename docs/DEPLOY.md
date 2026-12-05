@@ -1,4 +1,4 @@
-# Deploy — four ways to run it
+# Deploy — five ways to run it
 
 Nothing here needs a wallet or credentials. The server never signs and never spends; only the two
 operator CLIs can broadcast, and they refuse without an explicit spend confirmation.
@@ -46,7 +46,42 @@ on mainnet, which the mint path refuses.
 Rehearsal records are written with `mode: 'rehearsal-fork'` and the registry refuses to load them as
 live circuits. Only `ALLOW_REHEARSAL_LIVE=1` overrides that, and only for a rehearsal's own run.
 
-## 4 — A server
+## 4 — The standalone verifier, on any static host
+
+```bash
+npm run build:verifier      # -> verifier/index.html, one file, no dependencies
+```
+
+That file is the product's argument without the product: it carries every rule's netlist bytes,
+evaluates them in the browser, checks them against the rule written out inside the page, and calls
+X Layer's `eval()` directly. It makes no request to any host but the RPC, so it needs no server at
+all and can go anywhere static:
+
+- **Straight from the repository** — a judge can open it off disk, no install.
+- **GitHub Pages** — publish `verifier/` and the project has a live access link at no cost and with
+  no infrastructure. This is the cheapest way to satisfy a submission that asks for one.
+- **TapeOut DeWEB** — a circuit's container *is* the site, so the page can live on X Layer itself.
+
+`test/verifier.test.ts` runs all 1,616 profiles through the page's own functions for every rule
+version and requires the eligible counts to equal the server's, so the page cannot drift from the
+registry it describes.
+
+### On DeWEB specifically
+
+Not done yet, and the numbers below come from other Accelerate entrants' repositories rather than
+from official documentation or from our own run — treat them as the right order of magnitude and
+confirm before spending. Reported: a gateway serves a site at a name like
+`<circuit>-<n>-<processor>.tapekit.org`, reading every file from the `SiteRegistry` contract and
+checking it against the SHA-256 stored alongside; **opening a circuit's container is the dominant
+cost at around 0.08 OKB**, which is roughly ten times a tape-out; publishing a small static console
+has been reported at well under a thousandth of an OKB across a handful of transactions; and name
+binding is currently free because `DomainBinding.monthlyFee()` returns zero.
+
+What that buys, beyond a link: DeWEB is a second TapeOut capability rather than a second host, and
+the page it would serve is the one that needs no operator. The ordinary tape-out comes first — a
+site with no circuit behind it proves nothing.
+
+## 5 — A server
 
 ```bash
 cp .env.example .env     # set HOST=0.0.0.0 behind a reverse proxy; leave the key fields empty
