@@ -214,8 +214,8 @@ export function Home({ health, go }: { health: Health | null; go: (p: Page, ...r
             <div className="space-y-1.5 text-[12px]">
               {rehearsal?.tapeouts.length ? (
                 <div className="text-[11px] leading-relaxed text-muted">
-                  {rehearsal.tapeouts.length} rule versions minted + taped out on a local fork, every one read back byte-identical, all 1,616 vectors
-                  agreeing with on-chain eval()
+                  {rehearsal.tapeouts.length} rule versions minted + taped out on a local fork, every one read back byte-identical, all{' '}
+                  {(rehearsal.tapeouts[0]?.total ?? published?.validProfiles ?? 0).toLocaleString()} vectors agreeing with on-chain eval()
                   {rehearsal.anchor && (
                     <> · anchor passed {rehearsal.anchor.checks.filter((c) => c.pass).length}/{rehearsal.anchor.checks.length} checks</>
                   )}
@@ -305,7 +305,7 @@ export function Home({ health, go }: { health: Health | null; go: (p: Page, ...r
                   [
                     'What is not sourced is declared — and measured',
                     cutOnly && published
-                      ? `The three exclusions were not found in BISP’s published pages. On the cut-offs alone ${cutOnly.eligibleProfiles.toLocaleString()} of 1,616 profiles are eligible; under this entry, ${published.eligibleProfiles.toLocaleString()}. The exclusions decide ${(
+                      ? `The three exclusions were not found in BISP’s published pages. On the cut-offs alone ${cutOnly.eligibleProfiles.toLocaleString()} of ${published.validProfiles.toLocaleString()} profiles are eligible; under this entry, ${published.eligibleProfiles.toLocaleString()}. The exclusions decide ${(
                           cutOnly.eligibleProfiles - published.eligibleProfiles
                         ).toLocaleString()}`
                       : 'The three exclusions were not found in BISP’s published pages; the registry says so wherever the rule is shown',
@@ -390,7 +390,8 @@ export function Home({ health, go }: { health: Health | null; go: (p: Page, ...r
               {rehearsal?.tapeouts.length ? (
                 <>
                   <b className="text-ink">rehearsed on a local fork of X Layer mainnet</b>: real contract code, {rehearsal.tapeouts.length} rule
-                  versions minted and taped out, and every one of the 1,616 vectors agreeing with the chain's own{' '}
+                  versions minted and taped out, and every one of the{' '}
+                  {(rehearsal.sweep?.total ?? published?.validProfiles ?? 0).toLocaleString()} vectors agreeing with the chain's own{' '}
                   <span className="font-mono">eval()</span>. A rehearsal is strong evidence that the flow works. It is <b className="text-ink">not</b> a
                   circuit on mainnet, and nothing on this site says it is.
                 </>

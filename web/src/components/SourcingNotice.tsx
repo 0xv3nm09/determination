@@ -20,7 +20,7 @@ export function SourcingNotice({ rule, rules, go }: { rule: RuleView | undefined
           <>
             {' '}
             The difference is large: on the cut-offs alone{' '}
-            <b className="text-ok">{fmt(cutOnly.eligibleProfiles)}</b> of the 1,616 profiles are eligible; under this entry,{' '}
+            <b className="text-ok">{fmt(cutOnly.eligibleProfiles)}</b> of the {fmt(rule.validProfiles)} profiles are eligible; under this entry,{' '}
             <b>{fmt(rule.eligibleProfiles)}</b>. The exclusions decide <b>{fmt(decided)}</b>.
           </>
         )}
