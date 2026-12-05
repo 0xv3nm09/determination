@@ -118,8 +118,20 @@ export function Census({ initialProcessor, initialCircuitId }: { initialProcesso
                 {rows.map((c) => (
                   <tr
                     key={c.circuitId}
-                    className={`cursor-pointer border-b border-edge/50 transition-colors hover:bg-accent/5 ${sel?.circuitId === c.circuitId ? 'bg-accent/10' : ''}`}
+                    className={`cursor-pointer border-b border-edge/50 transition-colors hover:bg-accent/5 focus:outline-none focus-visible:bg-accent/10 ${sel?.circuitId === c.circuitId ? 'bg-accent/10' : ''}`}
                     onClick={() => select(c.circuitId)}
+                    // every other table in the app puts a real button in the
+                    // cell; this one is the exception, so make the row itself
+                    // focusable and operable from the keyboard
+                    tabIndex={0}
+                    role="button"
+                    aria-pressed={sel?.circuitId === c.circuitId}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        select(c.circuitId);
+                      }
+                    }}
                   >
                     <td className="px-4 py-2 font-mono font-semibold text-accent">#{c.circuitId}</td>
                     <td className="px-4 py-2 font-mono">

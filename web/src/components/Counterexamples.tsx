@@ -9,6 +9,24 @@ import { GateTrace } from './GateTrace';
 
 type Filter = 'disagreement' | 'chain_unavailable' | 'all';
 
+/**
+ * What each version is checked against. The comparison version is checked
+ * against the published cut-offs read from the publication — calling that
+ * "the what-if with its constants", as a two-way branch did, understated the
+ * strongest comparison in the registry.
+ */
+const REFERENCE_NOTE: Record<SweepSummary['checkedAgainst'], string> = {
+  'published-literal': 'the description is the publication, with its own literals',
+  'cut-offs-only-literal': 'the description is the published cut-offs alone, with its own literals',
+  parameterised: 'the description is the what-if with its constants',
+};
+
+const REFERENCE_PHRASE: Record<SweepSummary['checkedAgainst'], string> = {
+  'published-literal': 'the publication',
+  'cut-offs-only-literal': 'the published cut-offs alone',
+  parameterised: 'the what-if definition',
+};
+
 const FILTERS: { id: Filter; label: string }[] = [
   { id: 'disagreement', label: 'disagreements' },
   { id: 'chain_unavailable', label: 'chain unavailable' },
@@ -85,7 +103,7 @@ export function Counterexamples({ initialRuleId, rules, go }: { initialRuleId: s
             {summary ? clean ? <ShieldCheck size={22} className="text-ok" /> : <ShieldAlert size={22} className="text-danger" /> : <FlaskConical size={22} className="text-muted" />}
             <div>
               <div className="font-display text-lg font-bold">
-                {summary ? `${fmt(summary.threeWayAgrees)}/${fmt(summary.total)} vectors agree` : 'No sweep yet'}
+                {summary ? `${fmt(summary.agrees)}/${fmt(summary.total)} vectors agree` : 'No sweep yet'}
               </div>
               <div className="text-[12px] text-muted">
                 {summary
@@ -146,7 +164,7 @@ export function Counterexamples({ initialRuleId, rules, go }: { initialRuleId: s
             label="netlist = description"
             value={`${fmt(summary.netlistAgrees)}/${fmt(summary.total)}`}
             ok={summary.disagreements.netlist_vs_description === 0}
-            note={summary.checkedAgainst === 'published-literal' ? 'the description is the publication, with its own literals' : 'the description is the what-if with its constants'}
+            note={REFERENCE_NOTE[summary.checkedAgainst]}
           />
           <Leg
             label="circuit answered on chain"
@@ -169,7 +187,7 @@ export function Counterexamples({ initialRuleId, rules, go }: { initialRuleId: s
         <div className="card px-5 py-4 text-[12px] leading-relaxed text-muted">
           <b className="text-ink">What this proves.</b> Each of the {fmt(summary.total)} valid household profiles (101 PMT scores × 2⁴ flags) is
           evaluated by the compiled NAND netlist and by the rule written independently from{' '}
-          {summary.checkedAgainst === 'published-literal' ? 'the publication' : 'the what-if definition'} — in a module that shares no code or
+          {REFERENCE_PHRASE[summary.checkedAgainst]} — in a module that shares no code or
           constants with the compiler, enforced by an import-graph guard. Every row carries its own evidence below and in the CSV.{' '}
           {clean
             ? 'Zero disagreements is a positive claim anyone can re-check by re-running the sweep.'

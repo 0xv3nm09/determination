@@ -13,6 +13,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { PUBLISHED_RULE_ID, api, type Health } from './lib/types';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { Home } from './components/Home';
 import { Verify } from './components/Verify';
 import { Census } from './components/Census';
@@ -93,7 +94,13 @@ export default function App() {
       if (r.ok) setH(r);
       else if (r.stale) setH({ ...(r.stale as Health), unverified: true });
       else setH(r);
-    }).catch(() => setH({ ok: false }));
+    }).catch(() =>
+      // Keep the last good health and mark it unverified. Replacing it
+      // outright emptied `rules`, the footer and every page that reads them on
+      // a single transient failure — and bypassed the stale banner built for
+      // exactly this, because that needs a payload to show.
+      setH((prev) => (prev?.ok ? { ...prev, unverified: true, staleAt: prev.staleAt ?? Date.now() } : { ok: false })),
+    );
     refresh();
     const t = setInterval(refresh, 20_000);
     return () => clearInterval(t);
@@ -169,6 +176,7 @@ export default function App() {
       )}
 
       <main className="mx-auto max-w-7xl px-4 py-6">
+        <ErrorBoundary key={`${page}/${params.join('/')}`}>
         {page === 'home' && <Home health={h} go={go} />}
         {page === 'verify' && <Verify key={params[0] ?? 'form'} initialRuleId={params[0] ?? null} rules={rules} connecting={connecting} go={go} />}
         {page === 'counterexamples' && <Counterexamples key={params[0] ?? PUBLISHED_RULE_ID} initialRuleId={params[0] ?? null} rules={rules} go={go} />}
@@ -185,6 +193,7 @@ export default function App() {
         {page === 'ledger' && <Ledger key={params[0] ?? 'ledger'} focusSeq={params[0] ?? null} health={h} />}
         {page === 'stack' && <StackPage health={h} />}
         {page === 'registry' && <Registry rules={rules} health={h} go={go} />}
+        </ErrorBoundary>
       </main>
 
       <footer className="border-t border-edge py-6 text-center text-[11px] text-muted">
@@ -205,12 +214,15 @@ function NavBtn({ active, onClick, label, icon }: { active: boolean; onClick: ()
       onClick={onClick}
       title={label}
       aria-current={active ? 'page' : undefined}
-      className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-colors lg:px-3 ${
+      className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1.5 text-[12px] font-medium transition-colors sm:px-2.5 sm:text-[13px] lg:px-3 ${
         active ? 'bg-edge/40 text-accent-bright border border-edge' : 'text-muted hover:text-ink border border-transparent'
       }`}
     >
       {icon}
-      <span className="hidden lg:inline">{label}</span>
+      {/* Always shown. Eight unlabelled icons distinguished only by `title` —
+          which never appears on a touch device — made every page below 1024px
+          a guess, on a product whose eight pages are the argument. */}
+      <span>{label}</span>
     </button>
   );
 }

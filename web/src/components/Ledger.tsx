@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, ChevronDown, ChevronRight, Link2, Loader2, ShieldAlert } from 'lucide-react';
-import { OKLINK, api, fmt, short, type Health } from '../lib/types';
+import { ATTEST_LABEL, OKLINK, api, fmt, short, type Health } from '../lib/types';
 import { CopyBtn } from './CopyBtn';
 import { DecisionPill, StatusPill } from './StatusPill';
 
@@ -58,6 +58,7 @@ export function Ledger({ focusSeq, health }: { focusSeq: string | null; health: 
   };
 
   const anchor = health?.anchor ?? null;
+  const attestations = anchor?.attestations ?? [];
 
   return (
     <div className="space-y-4">
@@ -122,6 +123,47 @@ export function Ledger({ focusSeq, health }: { focusSeq: string | null; health: 
           )}
         </div>
       </div>
+
+      {/* Attested findings. The hash chain proves the ledger is consistent and
+          the anchor proves when an entry existed; an attestation does the same
+          for a finding that is not a sequence — the sweep, the drift set, the
+          gate runs. Each root is recomputable from the matching export. */}
+      {anchor?.configured && (
+        <div className="card px-5 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="kicker !mb-0 text-[10px]">Findings attested on X Layer</div>
+            <span className="text-[10.5px] text-muted">{attestations.length === 0 ? 'none yet' : `${attestations.length} on chain`}</span>
+          </div>
+          <p className="mt-2 text-[12px] leading-relaxed text-muted">
+            Each root is a SHA-256 over the exact bytes the matching export serves — the sweep CSV, the drift CSV, the gate artifact — so
+            anyone can rebuild the artifact from the export and recompute the same hash. The kind is a versioned label, so a root attested
+            under one version can never read as a match for another.
+          </p>
+          {attestations.length === 0 ? (
+            <p className="mt-2 text-[11px] text-muted">
+              The contract is deployed but nothing has been attested yet. <span className="font-mono text-ink">npm run anchor</span> writes
+              the three roots.
+            </p>
+          ) : (
+            <div className="mt-3 space-y-1.5">
+              {attestations.map((a) => (
+                <div key={a.tx} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-edge bg-raised px-3 py-2 text-[11px]">
+                  <span className="pill border border-lime/30 bg-lime/15 text-lime">{a.kind}</span>
+                  <span className="text-muted">{ATTEST_LABEL[a.kind] ?? a.kind}</span>
+                  <span className="font-mono text-muted">{short(a.root, 12)}</span>
+                  <CopyBtn value={a.root} label="root" />
+                  <span className="ml-auto flex items-center gap-2 whitespace-nowrap text-muted">
+                    block {fmt(a.blockNumber)}
+                    <a className="text-accent hover:underline" href={OKLINK.tx(a.tx)} target="_blank" rel="noreferrer">
+                      tx ↗
+                    </a>
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="space-y-2">
         {items.map((e) => {

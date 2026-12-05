@@ -59,7 +59,10 @@ export interface SweepSummary {
   netlistAgrees: number;
   chainAnswered: number;
   chainAgrees: number;
-  threeWayAgrees: number;
+  /** agreements across the legs that actually ran — netlistAgrees for a two-leg sweep */
+  agrees: number;
+  /** only set when all three legs ran; null otherwise */
+  threeWayAgrees: number | null;
   netlistSha256: string;
   gateCount: number;
   byteLength: number;
@@ -112,6 +115,23 @@ export interface DriftResult {
   computedAt: number;
 }
 
+/** One attested finding, read back from the contract's Attested event log. */
+export interface AttestationRecord {
+  kind: 'sweep.v1' | 'drift.v1' | 'gates.v1';
+  kindHash: string;
+  root: string;
+  by: string;
+  tx: string;
+  blockNumber: string;
+  at: number;
+}
+
+export const ATTEST_LABEL: Record<AttestationRecord['kind'], string> = {
+  'sweep.v1': 'the exhaustive sweep',
+  'drift.v1': 'the policy-drift set',
+  'gates.v1': 'the gate runs',
+};
+
 export interface AnchorStatus {
   configured: boolean;
   contract: string | null;
@@ -123,6 +143,8 @@ export interface AnchorStatus {
   localHeadAtSeq: string | null;
   matches: boolean | null;
   pending: number;
+  /** findings timestamped on chain, oldest first */
+  attestations: AttestationRecord[];
   error: string | null;
 }
 
@@ -217,6 +239,7 @@ export interface VerifyResult {
   liveness: {
     processor: string;
     circuitId: number;
+    nIn: number;
     onChainOutput: string;
     outcome: 'ok' | 'rpc_unreachable' | 'probe_reverted';
   } | null;

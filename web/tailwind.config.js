@@ -50,11 +50,14 @@ export default {
       },
       keyframes: {
         fadeUp: { '0%': { opacity: '0', transform: 'translateY(8px)' }, '100%': { opacity: '1', transform: 'translateY(0)' } },
-        pulseSoft: { '0%, 100%': { opacity: '1' }, '50%': { opacity: '0.55' } },
+        // kebab-case on purpose: the key IS the class suffix, so `pulseSoft`
+        // would only ever be reachable as `animate-pulseSoft`, and every call
+        // site writes `animate-pulse-soft` — the live dot never pulsed.
+        'pulse-soft': { '0%, 100%': { opacity: '1' }, '50%': { opacity: '0.55' } },
       },
       animation: {
         fadeUp: 'fadeUp 0.35s ease-out both',
-        pulseSoft: 'pulseSoft 2s ease-in-out infinite',
+        'pulse-soft': 'pulse-soft 2s ease-in-out infinite',
       },
     },
   },

@@ -121,14 +121,16 @@ export function StackPage({ health }: { health: Health | null }) {
       )}
 
       {/* anchoring */}
-      <div className="card px-5 py-5">
+      <div className={`card px-5 py-5 ${anchor?.matches === false ? 'border-danger/50' : ''}`}>
         <Kicker>Ledger anchoring</Kicker>
         <div className="mt-1 text-[12px] leading-relaxed text-muted">
           {!anchor?.configured
             ? 'The anchor contract is not deployed on mainnet. The ledger is fully recomputable here; anchoring puts its head hash on X Layer so a third party can also prove when an entry existed.'
             : anchor.matches === true
               ? `Ledger head #${fmt(anchor.lastAnchoredSeq)} is anchored on X Layer and matches the root recomputed here.`
-              : `Anchor status could not be confirmed${anchor.error ? ` — ${anchor.error}` : '.'}`}
+              : anchor.matches === false
+                ? `MISMATCH: the root on chain for #${fmt(anchor.lastAnchoredSeq)} is not the head recomputed here. Treat the ledger as unreliable until this is understood.`
+                : `Anchor status could not be confirmed${anchor.error ? ` — ${anchor.error}` : '.'}`}
         </div>
         {anchor?.contract && (
           <div className="mt-2">

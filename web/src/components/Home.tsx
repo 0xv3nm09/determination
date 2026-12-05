@@ -46,6 +46,15 @@ export function Home({ health, go }: { health: Health | null; go: (p: Page, ...r
   const bytesN = published?.byteLength ?? 0;
   const gateCount = Object.values(gates).filter((g) => g.status === 'PASS').length;
   const gateTotal = Object.keys(gates).length || 6;
+  /** Counterexamples found, not a number typed into the page: the header
+   *  comment above promises every figure is derived, and "0 counterexamples"
+   *  as a literal would keep reading zero after the first real one appeared —
+   *  which is the exact failure this project exists to make impossible. */
+  const counterexamples = sweep ? sweep.disagreements.netlist_vs_description + sweep.disagreements.chain_vs_netlist : null;
+  const chainSweepNote =
+    chainSweep?.counts?.answered !== undefined
+      ? `${chainSweep.counts.answered}/${chainSweep.counts.vectors} on mainnet`
+      : 'pinned to one block';
 
   return (
     <div className="space-y-8">
@@ -67,8 +76,10 @@ export function Home({ health, go }: { health: Health | null; go: (p: Page, ...r
               <>
                 <Tag text={`${gatesN} NAND gates`} title="the rule as silicon" />
                 <Tag text={`${diffPass} live circuits byte-identical`} title="our evaluator vs on-chain eval(), every swept vector" />
-                {sweep && <Tag text={`${sweep.threeWayAgrees.toLocaleString()}/${sweep.total.toLocaleString()} vectors match`} title="circuit vs its independently written description" />}
-                <Tag text="0 counterexamples" title="public log, CSV export" />
+                {sweep && <Tag text={`${sweep.agrees.toLocaleString()}/${sweep.total.toLocaleString()} vectors match`} title="circuit vs its independently written description" />}
+                {counterexamples !== null && (
+                  <Tag text={`${counterexamples.toLocaleString()} counterexample${counterexamples === 1 ? '' : 's'}`} title="public log, CSV export" />
+                )}
               </>
             )}
           </div>
@@ -128,13 +139,13 @@ export function Home({ health, go }: { health: Health | null; go: (p: Page, ...r
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
           {[
             { icon: <Cpu size={15} />, label: 'NAND compiler', note: 'cut-offs as parameters' },
-            { icon: <ShieldCheck size={15} />, label: 'Differential vs eval()', note: '25 live circuits' },
+            { icon: <ShieldCheck size={15} />, label: 'Differential vs eval()', note: `${diffPass} live circuits` },
             { icon: <Zap size={15} />, label: 'Pinned reads', note: 'EIP-1898 canonical' },
             { icon: <ScrollText size={15} />, label: 'Hash-chained ledger', note: 'recomputed live' },
             { icon: <Cpu size={15} />, label: 'Gate-level trace', note: 'every NAND, every value' },
-            { icon: <FlaskConical size={15} />, label: 'Three-way sweep', note: 'all 1,616 vectors' },
+            { icon: <FlaskConical size={15} />, label: 'Three-way sweep', note: sweep ? `all ${sweep.total.toLocaleString()} vectors` : 'the whole valid space' },
             { icon: <GitCompareArrows size={15} />, label: 'Policy drift', note: 'exact moved set' },
-            { icon: <Radio size={15} />, label: 'Chain-sweep gate', note: '256/256 on mainnet' },
+            { icon: <Radio size={15} />, label: 'Chain-sweep gate', note: chainSweepNote },
             { icon: <FileCheck2 size={15} />, label: 'FR-02 byte-check', note: 'arms at tape-out' },
             { icon: <ShieldCheck size={15} />, label: 'FR-04 corroboration', note: 'withholds on drift' },
             { icon: <Lock size={15} />, label: 'Spend guards', note: 'nothing signs by accident' },
@@ -142,7 +153,7 @@ export function Home({ health, go }: { health: Health | null; go: (p: Page, ...r
           ].map((t) => (
             <span
               key={t.label}
-              className="flex flex-col items-center justify-center gap-0.5 border-b border-r border-edge px-3 py-4 text-center [&:nth-child(6n)]:border-r-0"
+              className="flex flex-col items-center justify-center gap-0.5 border-b border-r border-edge px-3 py-4 text-center [&:nth-child(2n)]:border-r-0 sm:[&:nth-child(2n)]:border-r sm:[&:nth-child(3n)]:border-r-0 lg:[&:nth-child(3n)]:border-r lg:[&:nth-child(6n)]:border-r-0"
             >
               <span className="text-accent">{t.icon}</span>
               <span className="text-[12.5px] font-semibold text-ink">{t.label}</span>
@@ -183,7 +194,7 @@ export function Home({ health, go }: { health: Health | null; go: (p: Page, ...r
                     <span className="text-[10.5px] text-muted">{new Date(health.sweep.ts).toLocaleString()}</span>
                   </div>
                   <div className="text-[11px] text-muted">
-                    {health.sweep.threeWayAgrees.toLocaleString()}/{health.sweep.total.toLocaleString()} agree ·{' '}
+                    {health.sweep.agrees.toLocaleString()}/{health.sweep.total.toLocaleString()} agree ·{' '}
                     {health.sweep.legsLabel ?? `${health.sweep.legs} legs`}
                   </div>
                 </>
@@ -278,7 +289,7 @@ export function Home({ health, go }: { health: Health | null; go: (p: Page, ...r
                   [
                     'The circuit matches its written description',
                     sweep
-                      ? `${sweep.threeWayAgrees.toLocaleString()}/${sweep.total.toLocaleString()} valid vectors agree with an independently written description; ${
+                      ? `${sweep.agrees.toLocaleString()}/${sweep.total.toLocaleString()} valid vectors agree with an independently written description; ${
                           sweep.disagreements.netlist_vs_description + sweep.disagreements.chain_vs_netlist
                         } counterexamples; an import-graph guard keeps the two apart`
                       : 'an exhaustive sweep against an independently written description',

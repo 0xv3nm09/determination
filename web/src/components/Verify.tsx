@@ -338,6 +338,7 @@ function Receipt({ res, rules }: { res: VerifyResult; rules: RuleView[] }) {
               ['differential block', res.attestation.block ? short(res.attestation.block, 12) : '—'],
               ['source', res.attestation.source],
             ]}
+            mono={['differential block', 'source']}
             footer="Our evaluator is byte-equivalent to X Layer's own eval() across live circuits. That is what makes the local decision meaningful. It is not a check of this rule."
           />
           <ReceiptCard
@@ -347,7 +348,7 @@ function Receipt({ res, rules }: { res: VerifyResult; rules: RuleView[] }) {
               </>
             }
             rows={[
-              ['probe', `OrderGuard circuit #${res.liveness?.circuitId ?? '—'} (19 inputs — nothing truncated)`],
+              ['probe', `OrderGuard circuit #${res.liveness?.circuitId ?? '—'}${res.liveness ? ` (${res.liveness.nIn} inputs — nothing truncated)` : ''}`],
               ['eval() output', res.liveness?.outcome === 'ok' ? (res.liveness.onChainOutput ?? '—') : '—'],
               ['outcome', res.liveness?.outcome ?? 'not run'],
             ]}
@@ -507,13 +508,17 @@ function ReceiptCard({
   rows,
   footer,
   copyable = [],
+  mono = [],
   links = [],
   children,
 }: {
   title: React.ReactNode;
   rows: [string, string][];
   footer?: string;
+  /** rows whose value is a hash, address or calldata — copyable and truncated */
   copyable?: string[];
+  /** further rows to render as monospace and truncate (hashes that need no copy button) */
+  mono?: string[];
   links?: [string, string][];
   children?: React.ReactNode;
 }) {
@@ -524,17 +529,27 @@ function ReceiptCard({
         {title}
       </div>
       <div className="mt-3 space-y-1.5">
-        {rows.map(([k, v]) => (
-          <div key={k} className="flex items-baseline justify-between gap-3">
-            <span className="shrink-0 text-[11px] text-muted">{k}</span>
-            <span className="flex min-w-0 items-center gap-1.5">
-              {copyable.includes(k) && <CopyBtn value={v} />}
-              <span className={`truncate text-[11px] text-ink ${v.length > 40 ? '' : 'font-mono'}`} title={v}>
-                {v.length > 40 ? `${v.slice(0, 20)}…${v.slice(-6)}` : v}
+        {rows.map(([k, v]) => {
+          // Middle-truncation is right for a hash and wrong for a sentence:
+          // the engine attestation's `claim` IS a sentence, and was rendered
+          // as its first 20 characters and last 6.
+          const isHash = copyable.includes(k) || mono.includes(k);
+          return (
+            <div key={k} className="flex items-baseline justify-between gap-3">
+              <span className="shrink-0 text-[11px] text-muted">{k}</span>
+              <span className="flex min-w-0 items-center gap-1.5">
+                {copyable.includes(k) && <CopyBtn value={v} />}
+                {isHash ? (
+                  <span className="truncate font-mono text-[11px] text-ink" title={v}>
+                    {v.length > 40 ? `${v.slice(0, 20)}…${v.slice(-6)}` : v}
+                  </span>
+                ) : (
+                  <span className="text-right text-[11px] leading-relaxed text-ink">{v}</span>
+                )}
               </span>
-            </span>
-          </div>
-        ))}
+            </div>
+          );
+        })}
       </div>
       {links.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-3 text-[11px]">

@@ -47,7 +47,7 @@ import { append } from './ledger.js';
  * so the full 11-bit vector is read without truncation. The probe shows the
  * pinned on-chain path is alive. It is not corroboration of any rule here.
  */
-export const LIVENESS_PROBE = { processor: ORDERGUARD, circuitId: 18 } as const;
+export const LIVENESS_PROBE = { processor: ORDERGUARD, circuitId: 18, nIn: 19 } as const;
 
 export type Decision = 'ELIGIBLE' | 'NOT_ELIGIBLE' | 'WITHHELD';
 export type Verdict = Exclude<Decision, 'WITHHELD'>;
@@ -81,6 +81,8 @@ export interface DeterminationResult {
   liveness: {
     processor: string;
     circuitId: number;
+    /** the probe circuit's input width — wide enough that nothing is truncated */
+    nIn: number;
     onChainOutput: string;
     outcome: LivenessOutcome;
   } | null;
@@ -209,7 +211,7 @@ function isRevert(err: unknown): boolean {
 }
 
 async function probeLiveness(c: PublicClient, packed: `0x${string}`, blockHash: `0x${string}`): Promise<NonNullable<DeterminationResult['liveness']>> {
-  const base = { processor: LIVENESS_PROBE.processor, circuitId: LIVENESS_PROBE.circuitId };
+  const base = { processor: LIVENESS_PROBE.processor, circuitId: LIVENESS_PROBE.circuitId, nIn: LIVENESS_PROBE.nIn };
   try {
     const onChainOutput = (await pinnedRead({
       client: c,

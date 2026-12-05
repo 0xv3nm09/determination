@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BookOpen, ChevronDown, Cpu, FlaskConical, Loader2, ShieldAlert } from 'lucide-react';
 import type { Page } from '../App';
-import { PUBLISHED_RULE_ID, api, fmt, ruleOptionLabel, short, type Health, type RuleView, type TapeoutPlan } from '../lib/types';
+import { CUT_ONLY_RULE_ID, PUBLISHED_RULE_ID, api, fmt, ruleOptionLabel, short, type Health, type RuleView, type TapeoutPlan } from '../lib/types';
 import { decodeNetlist, describeGates } from '../lib/netlist';
 import { CopyBtn } from './CopyBtn';
 import { CircuitPill, Kicker, RuleLabelPill, StatusPill } from './StatusPill';
@@ -346,8 +346,8 @@ export function Registry({ rules, health, go }: { rules: RuleView[]; health: Hea
                   <td className="px-4 py-2">
                     <button className="text-left text-accent hover:underline" onClick={() => setRuleId(r.ruleId)}>
                       {r.ruleId}
-                      <span className={`ml-2 rounded px-1.5 py-0.5 text-[10px] ${r.label === 'PUBLISHED' ? 'bg-ok/15 text-ok' : 'bg-amber/15 text-amber'}`}>
-                        {r.label}
+                      <span className={`ml-2 rounded px-1.5 py-0.5 text-[10px] ${versionBadge(r).cls}`}>
+                        {versionBadge(r).text}
                       </span>
                     </button>
                   </td>
@@ -408,6 +408,18 @@ export function Registry({ rules, health, go }: { rules: RuleView[]; health: Hea
       </div>
     </div>
   );
+}
+
+/**
+ * The raw registry label prints HYPOTHETICAL beside the version that is
+ * nothing but BISP's published cut-offs — the very inversion the sourcing
+ * notice exists to explain, in a table headed "one published, the rest
+ * what-ifs". Name each version for what it actually is.
+ */
+function versionBadge(r: RuleView): { text: string; cls: string } {
+  if (r.ruleId === PUBLISHED_RULE_ID) return { text: 'MAIN ENTRY', cls: 'bg-amber/15 text-amber' };
+  if (r.ruleId === CUT_ONLY_RULE_ID) return { text: 'COMPARISON', cls: 'bg-ok/15 text-ok' };
+  return { text: 'WHAT-IF', cls: 'bg-amber/15 text-amber' };
 }
 
 function Row({ k, v, copy, link }: { k: string; v: string; copy?: string; link?: string }) {
