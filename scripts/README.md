@@ -32,5 +32,8 @@ python3 scripts/gen-diagrams.py
 python3 scripts/gen-posters.py
 ```
 
+The test counts come from `npm run test:evidence`, which runs vitest with the JSON reporter and
+writes `evidence/tests.json`. Run that before regenerating if the test suite has changed.
+
 If a gate is re-run or a rule changes, re-run both — the artwork follows the evidence, and the
 numbers on it will change with it.

@@ -5,6 +5,7 @@
   "main": "index.js",
   "scripts": {
     "test": "vitest run",
+    "test:evidence": "tsx src/verify/tests-artifact.ts",
     "day1": "tsx src/verify/day1.ts",
     "day2": "tsx src/verify/day2.ts",
     "start": "tsx src/server/index.ts",

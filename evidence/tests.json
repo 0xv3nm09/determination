@@ -1,9 +1,10 @@
 {
   "ranAt": 1796483135894,
-  "files": 68,
+  "files": 21,
+  "suites": 68,
   "tests": 210,
   "passed": 210,
   "failed": 0,
   "durationMs": 3362,
-  "note": "written by `npm test -- --reporter=json`; the UI and the posters render these, never a number typed by hand"
+  "note": "written by `npm test -- --reporter=json`; the UI and the posters render these, never a number typed by hand. `files` is the number of test files on disk; `suites` is vitest's numTotalTestSuites, which counts each describe block as well as each file — an earlier copy of this artifact reported the suite count under `files`."
 }
