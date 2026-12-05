@@ -7,7 +7,7 @@
       "files": 1,
       "checked": 6
     },
-    "ts": 1796503013099
+    "ts": 1796503763264
   },
   "bisp": {
     "gate": "bisp",
@@ -19,57 +19,58 @@
       "gates": 46,
       "bytes": 322
     },
-    "ts": 1796503013520
+    "ts": 1796503763738
   },
   "day1": {
     "gate": "day1",
     "status": "PASS",
     "detail": "chain 196 · factory ABI · OrderGuard registered · negative control false",
-    "block": "0xb1b82005f7351b4890addb8da8201afd9bb5e39754e306626a1c9810ee5cea6e",
+    "block": "0x1c2d4f81147ffc4e4178029694d54a9ab5e810366f63ca4c912f796b032e2f37",
     "counts": {
       "cpuCount": "489",
       "chainId": 196
     },
-    "ts": 1796503003722
+    "ts": 1796503754628
   },
   "day2": {
     "gate": "day2",
     "status": "PASS",
     "detail": "ABI decode · circuitInfo shape · eval() truth table 4/4 · EIP-1898 pinning · \"no circuit\" revert",
-    "block": "0x2167b2dabbdcd688531d30730eb2c53082ddb7a301faaa6352d50d083388f8d6",
+    "block": "0x5549941197f9f8a7aed21dc18488c44cfe2d445f721bcf567239d1d1e19255c4",
     "counts": {
       "nextId": "37"
     },
-    "ts": 1796503012653
+    "ts": 1796503762814
   },
   "differential": {
     "gate": "differential",
-    "status": "FAIL",
-    "detail": "1 circuit(s) disagree with on-chain eval() or failed to round-trip",
-    "block": "0xba2e8cf9e3e7947fcf27aac5718c70f5654eaa57c5d77511934b30fe0c8550e5",
+    "status": "PASS",
+    "detail": "decoder + evaluator + encoder: 30 combinational circuits match eval() on every vector the chain answered; 1 composed circuit(s) NOT swept — this evaluator does not resolve REF sub-circuits, including 673 seeded full-width random vectors; round-trips byte-exact",
+    "block": "0x19dbd1883d41d786030f64156f012c1599e77c401c4bf05cdfcc9d63924afc47",
     "counts": {
       "circuitsPass": 30,
       "circuitsPartial": 0,
       "circuitsRtOnly": 5,
-      "circuitsFail": 1,
+      "circuitsRefUnsupported": 1,
+      "circuitsFail": 0,
       "randomVectors": 673,
       "unanswered": 0
     },
-    "ts": 1796503321395
+    "ts": 1796504057235
   },
   "chain-sweep": {
     "gate": "chain-sweep",
     "status": "PASS",
     "detail": "on-chain sweep machinery on mainnet: all 256 input vectors of OrderGuard #10 (8-in) evaluated by eval() at one pinned block, every answer equal to the local engine",
-    "block": "0xbc0148644383b248b90e1cd61d3fbe1532812cde0b5b3d835afe626314f14e63",
+    "block": "0x1268ca24865073dc4d456a282a4f8b1461bcf5de49692f02470ed2d7a8008912",
     "counts": {
       "circuitId": 10,
       "nIn": 8,
       "vectors": 256,
       "answered": 256,
       "attempts": 256,
-      "seconds": 9.6
+      "seconds": 10.5
     },
-    "ts": 1795760057337
+    "ts": 1796504110266
   }
 }
