@@ -91,8 +91,8 @@ export function Drift({ initialFrom, initialTo, rules, go }: { initialFrom: stri
           <div>
             <h2 className="font-display text-lg font-bold">Policy drift</h2>
             <div className="text-[12px] text-muted">
-              Who gains and who loses eligibility when the cut-off moves — computed exactly, because every one of the 1,616 valid profiles can be
-              evaluated under both versions.
+              Who gains and who loses eligibility when the cut-off moves — computed exactly, because every one of the{' '}
+              {fmt(result?.total ?? from?.validProfiles ?? to?.validProfiles)} valid profiles can be evaluated under both versions.
             </div>
           </div>
         </div>
@@ -124,9 +124,9 @@ export function Drift({ initialFrom, initialTo, rules, go }: { initialFrom: stri
       ) : (
         <>
           <div className="grid grid-cols-3 gap-3">
-            <Tile label="gain eligibility" value={result.gained} cls="text-ok" />
-            <Tile label="lose eligibility" value={result.lost} cls="text-danger" />
-            <Tile label="unchanged" value={result.unchanged} cls="text-ink" />
+            <Tile label="gain eligibility" value={result.gained} total={result.total} cls="text-ok" />
+            <Tile label="lose eligibility" value={result.lost} total={result.total} cls="text-danger" />
+            <Tile label="unchanged" value={result.unchanged} total={result.total} cls="text-ink" />
           </div>
 
           <div className="card px-5 py-4">
@@ -258,12 +258,12 @@ export function Drift({ initialFrom, initialTo, rules, go }: { initialFrom: stri
   );
 }
 
-function Tile({ label, value, cls }: { label: string; value: number; cls: string }) {
+function Tile({ label, value, total, cls }: { label: string; value: number; total: number; cls: string }) {
   return (
     <div className="card px-4 py-4">
       <div className="kicker mb-1.5 text-[10px]">{label}</div>
       <div className={`font-display text-3xl font-bold ${cls}`}>{fmt(value)}</div>
-      <div className="mt-0.5 text-[11px] text-muted">of 1,616 profiles</div>
+      <div className="mt-0.5 text-[11px] text-muted">of {fmt(total)} profiles</div>
     </div>
   );
 }

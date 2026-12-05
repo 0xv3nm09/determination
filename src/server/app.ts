@@ -20,6 +20,7 @@ import { beaconAbi, factoryAbi, processorAbi } from '../chain/abi.js';
 import { readGates } from '../verify/gates-artifact.js';
 import { PUBLISHED_RULE_ID, UnknownRuleError, getRule, listRules, publishedRule, registryIntegrity, type CompiledRule } from '../registry/rules.js';
 import { ensureNetlistVerified, fr02State } from '../registry/fr02.js';
+import { BISP_VALID_VECTORS } from '../rule/space.js';
 import { append, entries, verifyChain } from './ledger.js';
 import { anchorStatus, type AnchorStatus } from './anchor.js';
 import {
@@ -160,6 +161,8 @@ export function ruleView(rule: CompiledRule) {
     exclusions: { ...rule.version.exclusions },
     nIn: rule.nIn,
     nOut: rule.nOut,
+    /** size of the declared input space — 101 PMT scores x 2^4 flags */
+    validProfiles: BISP_VALID_VECTORS,
     thresholds: { ...rule.version.thresholds },
     gateCount: rule.gateCount,
     byteLength: rule.byteLength,

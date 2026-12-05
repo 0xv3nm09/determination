@@ -30,6 +30,8 @@ export interface RuleView {
   unsourcedPins: number[];
   nIn: number;
   nOut: number;
+  /** size of the declared input space: 101 PMT scores x 2^4 flags */
+  validProfiles: number;
   thresholds: { standard: number; pwd: number };
   exclusions: { govtEmployee: boolean; govtEmployeeSpouse: boolean; largeLandholder: boolean };
   gateCount: number;

@@ -257,7 +257,7 @@ export function Registry({ rules, health, go }: { rules: RuleView[]; health: Hea
               <b>FR-04</b> <span className="text-muted">the circuit is evaluated on chain; a disagreement withholds the verdict.</span>
             </div>
             <div className="rounded-lg border border-edge bg-raised px-3 py-2.5">
-              <b>Three-way sweep</b> <span className="text-muted">all 1,616 vectors get a third leg: X Layer mainnet itself.</span>
+              <b>Three-way sweep</b> <span className="text-muted">all {fmt(rule.validProfiles)} vectors get a third leg: X Layer mainnet itself.</span>
             </div>
             <p className="text-[11px] text-muted md:col-span-3">
               To tape out: fund a plain wallet on X Layer with about 0.01 OKB, then run <span className="font-mono text-ink">npm run tapeout:plan</span>{' '}
@@ -327,7 +327,7 @@ export function Registry({ rules, health, go }: { rules: RuleView[]; health: Hea
               <tr className="text-left text-[10px] uppercase tracking-[0.14em] text-muted">
                 <th className="px-4 py-2">rule</th>
                 <th className="px-4 py-2">cut-offs</th>
-                <th className="px-4 py-2">eligible of 1,616</th>
+                <th className="px-4 py-2">eligible of {fmt(rule.validProfiles)}</th>
                 <th className="px-4 py-2">circuit</th>
                 <th className="px-4 py-2">netlist sha-256</th>
                 <th className="px-4 py-2">on chain</th>

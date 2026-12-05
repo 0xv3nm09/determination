@@ -130,14 +130,19 @@ export function Counterexamples({ initialRuleId, rules, go }: { initialRuleId: s
               </a>
             )}
             {live && (
-              <button className="btn-lime" onClick={() => run(true)} disabled={busy !== null} title="Evaluate all 1,616 vectors on X Layer mainnet, at one pinned block">
+              <button
+                className="btn-lime"
+                onClick={() => run(true)}
+                disabled={busy !== null}
+                title={`Evaluate all ${fmt(rule?.validProfiles)} vectors on X Layer mainnet, at one pinned block`}
+              >
                 {busy === 'chain' ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}
                 {busy === 'chain' ? 'evaluating on chain…' : 'Sweep on chain'}
               </button>
             )}
             <button className="btn-primary" onClick={() => run(false)} disabled={busy !== null} title="Re-run the two local legs: compiled netlist against the independent description">
               {busy === 'local' ? <Loader2 size={14} className="animate-spin" /> : <FlaskConical size={14} />}
-              {busy === 'local' ? 'sweeping 1,616 vectors…' : live ? 'Sweep locally' : 'Run sweep'}
+              {busy === 'local' ? `sweeping ${fmt(rule?.validProfiles)} vectors…` : live ? 'Sweep locally' : 'Run sweep'}
             </button>
           </div>
         </div>

@@ -113,7 +113,7 @@ export function StackPage({ health }: { health: Health | null }) {
               <span className="shrink-0 text-[11px] text-muted">pin order (fixed)</span>
               <span className="min-w-0 break-words font-mono text-[11px] text-ink">{published.pins}</span>
             </div>
-            <Row k="valid input space" v="101 × 2⁴ = 1,616 vectors" />
+            <Row k="valid input space" v={`101 × 2⁴ = ${fmt(published.validProfiles)} vectors`} />
             <Row k="compiled" v={`${published.gateCount} NAND gates · ${published.byteLength} bytes`} />
             <Row k="registry integrity" v={health?.integrity?.ok ? 'ok — registry, description and compiler agree on the published cut-offs' : (health?.integrity?.problems ?? []).join('; ') || '—'} />
           </div>
