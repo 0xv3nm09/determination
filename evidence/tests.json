@@ -1,0 +1,9 @@
+{
+  "ranAt": 1796483135894,
+  "files": 68,
+  "tests": 210,
+  "passed": 210,
+  "failed": 0,
+  "durationMs": 3362,
+  "note": "written by `npm test -- --reporter=json`; the UI and the posters render these, never a number typed by hand"
+}

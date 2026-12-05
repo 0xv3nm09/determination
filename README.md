@@ -1,3 +1,17 @@
+<p align="center">
+  <img src="docs/media/determination-banner.png" width="100%" alt="Determination banner. On a near-black circuit-grid field, a two-line headline reads “The cut-offs are published. The exclusions are not.”, the second line in amber. Beneath it: Pakistan’s Benazir Kafaalat pays about 9 million families, and whether a household qualifies is 46 NAND gates over 11 bits, compiled to hardware on X Layer so the rule can be re-run by anyone, free, forever. A bordered card prints the main entry exactly as compiled — eligible = (pmt ≤ 32 ∨ (disabledMember ∧ pmt ≤ 37)) ∧ ¬govtEmployee ∧ ¬govtEmployeeSpouse ∧ ¬largeLandholder — with 46 NAND, 322 bytes and the netlist SHA-256. To its right a grid of 1,616 small squares shows every household profile in the space, 101 PMT scores across by 16 flag combinations down: bright cyan for the 71 eligible as implemented, green for the 497 removed by the unsourced exclusions, dark for the 1,048 ineligible either way. An amber-bordered note records that widening the published cut-off from 32 to 35 moves 3 households while the three criteria that were never published move 497 — and only ever outward: 497 lose, 0 gain. A six-column stat strip closes it: 1,616 profiles in the space, 568 admitted by the published cut-offs, 71 as implemented, 497 decided by the unsourced, 0 counterexamples against an independent reference, and 6 of 6 gates passing on mainnet.">
+</p>
+
+<p align="center">
+  <img alt="TapeOut on X Layer" src="https://img.shields.io/badge/TapeOut-X%20Layer%20%C2%B7%20chain%20196-00d1b2?style=flat-square&labelColor=0b1116">
+  <img alt="the main entry is 46 NAND gates in 322 bytes" src="https://img.shields.io/badge/main%20entry-46%20NAND%20%C2%B7%20322%20B-7cf2a0?style=flat-square&labelColor=0b1116">
+  <img alt="six of six gates pass" src="https://img.shields.io/badge/gates-6%2F6%20pass-7cf2a0?style=flat-square&labelColor=0b1116">
+  <img alt="210 of 210 tests pass across 21 files" src="https://img.shields.io/badge/tests-210%2F210-7cf2a0?style=flat-square&labelColor=0b1116">
+  <img alt="the three unsourced exclusions decide 497 of 568 profiles" src="https://img.shields.io/badge/the%20finding-497%20of%20568-ffc53d?style=flat-square&labelColor=0b1116">
+  <img alt="eval is a free read, requiring no wallet" src="https://img.shields.io/badge/eval()-a%20free%20read-00d1b2?style=flat-square&labelColor=0b1116">
+  <img alt="MIT licensed" src="https://img.shields.io/badge/licence-MIT-8a93a6?style=flat-square&labelColor=0b1116">
+</p>
+
 # Determination
 
 **The rule is hardware.** A published eligibility rule, compiled to pure NAND gates for TapeOut on X Layer (OKX) — with the engine that runs it proven byte-identical to the chain's own `eval()`, every decision pinned to a block hash, and every decision written to a hash-chained ledger anyone can recompute.
@@ -25,6 +39,24 @@ The size of that gap is a number, not a worry:
 | Decided by the three unsourced exclusions | **497 — 87.5% of everyone the published cut-offs admit** |
 
 Both versions are in the registry as compiled circuits, and the Drift page lists all 497 profiles. **Which one should be the registry's published rule is a decision for the project owner and has not been made.** Nothing should be taped out until it is. If the exclusions do come from a BISP document, the citation belongs in `src/description/bisp.ts`.
+
+---
+
+### The finding, on one sheet
+
+<p align="center">
+  <img src="docs/media/determination-poster.png" width="100%" alt="Determination finding poster. The header bar carries the wordmark, the tagline “The rule is hardware”, a 6/6 gates-pass pill and an X Layer TapeOut Accelerate 2026 badge. The headline reads “Move the cut-off three points: 3 households.” over “The criteria nobody published: 497.” in amber. A full-width map of all 1,616 household profiles follows, one cell per profile. Section 01 lays out every version in the registry as six cards — the main entry V2 at 71 eligible, the published-cut-offs-only comparison at 568, and four what-ifs (C30 at 69, C35 at 74, NOPWD at 66, PWD40 at 74) — each with its cut-offs, NAND count, byte length and netlist SHA-256. Section 02 ranks what moves when the rule moves, as proportion bars: removing the three unsourced exclusions moves 497, removing the PWD relaxation 5, widening the standard cut-off 32 to 35 moves 3, widening the PWD cut-off 37 to 40 moves 3, and tightening 32 to 30 moves 2. An amber callout states that every cut-off anyone argues about moves between 2 and 5 households while the three criteria that were never published move 497, or 87.5% of everyone the published rule admits. Section 03 shows how each number is known, as six gate cards with their counts and the block hash each read at.">
+</p>
+
+<p align="center">
+  <img src="docs/media/determination-evidence-poster.png" width="100%" alt="Determination evidence poster. The header reads “Evidence, in full” with a 210/210 tests-pass pill. The headline states that six gates run against X Layer mainnet while the tape-out is rehearsed on a fork, and that both are stated. Section 01 tabulates the six gates — day1, day2, differential, chain-sweep, bisp and description-isolation — with what each proves, its own counts, whether it read mainnet or ran locally, the block hash it read at and the UTC timestamp. Section 02 shows the tape-out rehearsal as six circuit cards, IDs 48 through 53, each with its rule, a 1,616 of 1,616 fork-answers-equal-local sweep, a byte-exact read-back of the netlist SHA-256; an amber callout records the total fork cost in OKB, the anchor root and its three attestations, and states plainly that nothing in the section exists on X Layer mainnet. Section 03 lists what the project does not claim: not an eligibility decision, not a mainnet tape-out yet, not a legal source, and not sampled.">
+</p>
+
+Both sheets are generated, never drawn by hand: `scripts/gen-posters.py` reads the registry out of
+`verifier/index.html`, the gate results out of `evidence/gates.json`, the test counts out of
+`evidence/tests.json` and the rehearsal artifacts out of `evidence/`, then evaluates the real
+netlist bytes to produce every count on them. The generator refuses to draw if its evaluator and
+the registry disagree on even one version's eligible count.
 
 ---
 
@@ -205,7 +237,11 @@ src/
 contracts/     LedgerAnchor.sol
 test/           210 tests
 evidence/       gates.json, rehearsal runs, the unsigned tape-out plan
-docs/           architecture · evidence · results · tapeout · diagrams · feedback · deploy
+docs/           architecture · evidence · results · tapeout · judging · feedback · deploy
+  diagrams/     five generated SVGs
+  media/        the banner and the two posters, generated
+scripts/        gen-diagrams.py · gen-posters.py · poster_kit.py · facts.py (reads evidence/, never hand-typed)
+verifier/       index.html — one standalone file, no server, no build, no dependency
 web/            React + Vite + Tailwind — eight pages
 ```
 
@@ -234,6 +270,25 @@ web/            React + Vite + Tailwind — eight pages
 - **Scope stated, not implied** — what this does not establish is on the first page of this README and
   in [`SYSTEM_CARD.md`](SYSTEM_CARD.md): the PMT formula is unpublished, three of the rule's criteria
   are unsourced, and a published relaxation is not modelled.
+
+## Diagrams
+
+Five SVGs, generated by `scripts/gen-diagrams.py` from the same facts the posters use.
+
+| Diagram | What it shows |
+|---|---|
+| [`the-497-finding.svg`](docs/diagrams/the-497-finding.svg) | 1,616 profiles, with the 568 / 71 / 497 split drawn to scale |
+| [`decision-flow.svg`](docs/diagrams/decision-flow.svg) | one determination end to end: inputs, pinned read, three legs, ledger entry, permalink |
+| [`three-way-sweep.svg`](docs/diagrams/three-way-sweep.svg) | the on-chain `eval()`, the local engine and the independent reference, and what agreement means |
+| [`tapeout-flow.svg`](docs/diagrams/tapeout-flow.svg) | mint, tape out, read back, sweep, anchor — and which steps are rehearsed rather than live |
+| [`system-zones.svg`](docs/diagrams/system-zones.svg) | what signs, what only reads, and where the trust boundary sits |
+
+Regenerate everything:
+
+```bash
+python3 scripts/gen-diagrams.py   # -> docs/diagrams/
+python3 scripts/gen-posters.py    # -> docs/media/
+```
 
 ## Documentation map
 
