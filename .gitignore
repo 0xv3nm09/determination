@@ -15,3 +15,6 @@ chain-artifacts/
 data-rehearsal/
 web/tsconfig.tsbuildinfo
 *.tsbuildinfo
+
+# vitest cache
+.vitest/

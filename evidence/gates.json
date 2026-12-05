@@ -2,11 +2,12 @@
   "description-isolation": {
     "gate": "description-isolation",
     "status": "PASS",
-    "detail": "src/description imports nothing from src/rule or src/engine; literals present in-file",
+    "detail": "src/description and src/rule+src/engine import nothing from each other, in either direction; literals present in-file",
     "counts": {
-      "files": 1
+      "files": 1,
+      "checked": 6
     },
-    "ts": 1795759816348
+    "ts": 1796503013099
   },
   "bisp": {
     "gate": "bisp",
@@ -18,28 +19,28 @@
       "gates": 46,
       "bytes": 322
     },
-    "ts": 1795759816593
+    "ts": 1796503013520
   },
   "day1": {
     "gate": "day1",
     "status": "PASS",
     "detail": "chain 196 · factory ABI · OrderGuard registered · negative control false",
-    "block": "0xc1e4526a2b2f68ed1fdce1e508273bc0d4ae0a936c4c0780b6015dc982d63bbd",
+    "block": "0xb1b82005f7351b4890addb8da8201afd9bb5e39754e306626a1c9810ee5cea6e",
     "counts": {
-      "cpuCount": "455",
+      "cpuCount": "489",
       "chainId": 196
     },
-    "ts": 1795759807814
+    "ts": 1796503003722
   },
   "day2": {
     "gate": "day2",
     "status": "PASS",
-    "detail": "ABI decode · eval() truth table 4/4 · EIP-1898 pinning · \"no circuit\" revert",
-    "block": "0xd96ecb149a4820348fffe5f297a5ad35a530debb94f4627ae44ec67018fe1d17",
+    "detail": "ABI decode · circuitInfo shape · eval() truth table 4/4 · EIP-1898 pinning · \"no circuit\" revert",
+    "block": "0x2167b2dabbdcd688531d30730eb2c53082ddb7a301faaa6352d50d083388f8d6",
     "counts": {
-      "nextId": "30"
+      "nextId": "37"
     },
-    "ts": 1795759816091
+    "ts": 1796503012653
   },
   "differential": {
     "gate": "differential",
