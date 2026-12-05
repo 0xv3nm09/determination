@@ -24,6 +24,9 @@ const nextId = await client.readContract({
 });
 console.log('nextId:', nextId.toString());
 
+// The census and the differential gate both destructure (nIn, nOut, nState)
+// from this, so a wrong return shape has to fail the gate rather than print.
+let infoOk = false;
 try {
   const info = await client.readContract({
     address: ORDERGUARD,
@@ -31,10 +34,9 @@ try {
     functionName: 'circuitInfo',
     args: [1n],
   });
-  console.log(
-    'circuitInfo(1):',
-    Array.isArray(info) ? info.map((v) => (typeof v === 'bigint' ? v.toString() : v)) : info,
-  );
+  const tuple = Array.isArray(info) ? (info as unknown[]) : [];
+  infoOk = tuple.length === 3 && tuple.every((v) => typeof v === 'bigint');
+  console.log('circuitInfo(1):', tuple.map((v) => (typeof v === 'bigint' ? v.toString() : v)), infoOk ? '' : '— UNEXPECTED SHAPE');
 } catch (e) {
   console.log('circuitInfo return shape is wrong — check OKLink:', (e as Error).message.slice(0, 200));
 }
@@ -50,7 +52,8 @@ console.log('netlist(1):', netlist, 'bytes:', ((netlist as string).length - 2) /
 
 // C: known-answer truth table for Risk Alert Gate = NOT(a AND b)
 const expected: Record<string, number> = { '0x00': 1, '0x01': 1, '0x02': 1, '0x03': 0 };
-let allOk = true;
+let allOk = infoOk;
+if (!infoOk) console.log('circuitInfo(1) did not return three uint256 values — the census and differential gate depend on it');
 for (const [input, want] of Object.entries(expected)) {
   const out = await client.readContract({
     address: ORDERGUARD,
@@ -93,8 +96,10 @@ recordGate({
   gate: 'day2',
   status: allOk ? 'PASS' : 'FAIL',
   detail: allOk
-    ? 'ABI decode · eval() truth table 4/4 · EIP-1898 pinning · "no circuit" revert'
-    : 'truth table mismatch',
+    ? 'ABI decode · circuitInfo shape · eval() truth table 4/4 · EIP-1898 pinning · "no circuit" revert'
+    : infoOk
+      ? 'truth table mismatch'
+      : 'circuitInfo did not return three uint256 values',
   block: head.hash,
   counts: { nextId: nextId.toString() },
 });

@@ -286,7 +286,7 @@ function compile(version: RuleVersion): CompiledRule {
       ? rulePublished
       : cutOnly
         ? ruleCutOffsOnly
-        : (v) => ruleWithCutoffs(v, version.thresholds.standard, version.thresholds.pwd),
+        : (v) => ruleWithCutoffs(v, version.thresholds.standard, version.thresholds.pwd, version.exclusions),
     checkedAgainst: published ? 'published-literal' : cutOnly ? 'cut-offs-only-literal' : 'parameterised',
   };
   compiledCache.set(version.ruleId, rule);

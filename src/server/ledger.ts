@@ -32,17 +32,26 @@ function lastHash(): string {
   return row?.hash ?? '0'.repeat(64); // genesis
 }
 
-export function append(kind: string, payload: unknown): LedgerEntry {
+/**
+ * Reading the head and writing the next entry is one transaction, so two
+ * writers can never compute a hash over a head that has already moved. The
+ * `seq` primary key would catch it, but as a rejected insert rather than as
+ * something that cannot happen.
+ */
+const appendTx = db.transaction((kind: string, payloadJson: string, ts: number): LedgerEntry => {
   const prev = lastHash();
   const seq =
     (db.prepare<[], { m: number | null }>('SELECT MAX(seq) AS m FROM ledger').get()?.m ?? 0) + 1;
-  const ts = Date.now();
-  const payloadJson = JSON.stringify(payload);
   const hash = sha(`${prev}|${seq}|${ts}|${kind}|${payloadJson}`);
   db.prepare(
     'INSERT INTO ledger (seq, ts, kind, payload, prevHash, hash) VALUES (?, ?, ?, ?, ?, ?)',
   ).run(seq, ts, kind, payloadJson, prev, hash);
-  return { seq, ts, kind, payload, prevHash: prev, hash };
+  return { seq, ts, kind, payload: undefined, prevHash: prev, hash };
+});
+
+export function append(kind: string, payload: unknown): LedgerEntry {
+  const entry = appendTx(kind, JSON.stringify(payload), Date.now());
+  return { ...entry, payload };
 }
 
 export function entries(limit = 200): LedgerEntry[] {

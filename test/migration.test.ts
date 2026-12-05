@@ -54,7 +54,9 @@ describe('upgrading a database from the previous release', () => {
     old.prepare('INSERT INTO ledger VALUES (2, ?, ?, ?, ?, ?)').run(T2, 'sweep', P2, H1, H2);
     old.prepare(
       'INSERT INTO determinations VALUES (1, 1700000000000, 24, 0, 0, 0, 0, ?, 1, NULL, NULL, ?, 1, ?, ?)',
-    ).run('ELIGIBLE', '0x' + '12'.repeat(32), 'c'.repeat(64), 'a'.repeat(64));
+      // ledgerHash must be the hash of the ledger entry this row points at —
+      // that is what finalize() stores, and what a receipt id is checked against
+    ).run('ELIGIBLE', '0x' + '12'.repeat(32), 'c'.repeat(64), H1);
     old.prepare('INSERT INTO counterexamples VALUES (1, 1, 1700000000001, 0, 0, 0, 0, 0, ?, 1, 1, 1)').run('0x0000');
     old.close();
 
@@ -80,6 +82,10 @@ describe('upgrading a database from the previous release', () => {
     expect(sweepRows(s.sweepId, { limit: 5000 })).toHaveLength(1616);
     const { reverify } = await import('../src/server/verify.js');
     expect(reverify(`DET-1-${H1.slice(0, 8)}`)!.recomputed.matches).toBe(true); // the old row gets the published rule by default
+    // a receipt id carries its own ledger hash, so a wrong one is not that receipt
+    expect(reverify('DET-1-deadbeef')).toBeNull();
+    expect(reverify('DET-1-' + H1.slice(0, 8).toUpperCase())).toBeNull();
+    expect(reverify('1')!.recomputed.matches).toBe(true); // a bare seq still resolves
     expect(verifyChain().length).toBe(3);
   });
 

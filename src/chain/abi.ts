@@ -54,8 +54,9 @@ export const processorAbi = [
     outputs: [{ type: 'bytes' }],
   },
   {
-    // Return shape UNCONFIRMED — expected to carry nIn, nOut and gate count.
-    // First thing to pin down in the Day 2 gate.
+    // (nIn, nOut, nState) — confirmed against OrderGuard by the Day 2 gate,
+    // which now fails if this is not three uint256 values, and relied on by
+    // the census and the differential gate.
     type: 'function',
     name: 'circuitInfo',
     stateMutability: 'view',

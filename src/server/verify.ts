@@ -382,10 +382,14 @@ export interface RecomputeResult {
  * was withheld from.
  */
 export function reverify(idOrReceipt: string): RecomputeResult | null {
-  const seq = /^DET-(\d+)-/.test(idOrReceipt) ? Number(/^DET-(\d+)/.exec(idOrReceipt)![1]) : Number(idOrReceipt);
+  const receipt = /^DET-(\d+)-([0-9a-f]{8})$/.exec(idOrReceipt);
+  const seq = receipt ? Number(receipt[1]) : Number(idOrReceipt);
   if (!Number.isInteger(seq) || seq < 1) return null;
   const row = db.prepare<[number], Record<string, unknown>>('SELECT * FROM determinations WHERE seq = ?').get(seq);
   if (!row) return null;
+  // A receipt carries the first 8 hex of its ledger hash. Check it, so the id
+  // authenticates itself instead of merely looking as though it does.
+  if (receipt && String(row.ledgerHash ?? '').slice(0, 8) !== receipt[2]) return null;
   const rule = getRule(String(row.ruleId ?? PUBLISHED_RULE_ID));
   const v: BispVector = {
     pmt: Number(row.pmt),

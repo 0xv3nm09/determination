@@ -13,7 +13,11 @@ const word = (n: bigint | number) => BigInt(n).toString(16).padStart(64, '0');
 export function encodeEvalCalldata(circuitId: number, packedHex: string): string {
   const data = packedHex.toLowerCase().replace(/^0x/, '');
   if (!/^[0-9a-f]*$/.test(data) || data.length % 2 !== 0) throw new Error('packed input must be whole hex bytes');
-  const padded = data.padStart(Math.ceil(data.length / 64) * 64, '0');
+  // ABI-encoded `bytes` are RIGHT-padded to a 32-byte boundary, so this is
+  // padEnd and never padStart: left-padding shifts every byte and yields
+  // calldata that returns a confidently wrong answer. Pinned by a
+  // viem-equivalence test in test/abi-calldata.test.ts.
+  const padded = data.padEnd(Math.ceil(data.length / 64) * 64, '0');
   return (
     EVAL_SELECTOR +
     word(circuitId) +

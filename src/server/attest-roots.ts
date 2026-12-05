@@ -113,7 +113,17 @@ interface RawLog {
 /** Minimal fetcher — method syntax stays bivariant against viem's generic getLogs. */
 interface LogFetcher {
   getLogs(args: unknown): Promise<unknown[]>;
+  /** Optional: when present the scan is paginated (see WINDOW below). */
+  getBlockNumber?(): Promise<bigint>;
 }
+
+/**
+ * Public RPCs commonly refuse a getLogs range wider than ~10k blocks. X Layer
+ * produces a block every couple of seconds, so an unpaginated scan from the
+ * deployment block starts failing within hours of deploying the anchor — and
+ * the failure looks like "no attestations" rather than "range too wide".
+ */
+const WINDOW = 9_000n;
 
 /**
  * Read Attested events for the anchorer from the chain. The event is the
@@ -128,12 +138,22 @@ export async function readAttestations(
   const kinds: AttestKind[] = ['sweep.v1', 'drift.v1', 'gates.v1'];
   const kindHashes = kinds.map((k) => attestKind(k));
   const topic0 = keccak256(toBytes('Attested(bytes32,bytes32,address,uint256)'));
-  const logs = (await publicClient.getLogs({
-    address: contract,
-    fromBlock,
-    toBlock: 'latest',
-    topics: [topic0, null, null, `0x000000000000000000000000${anchorer.slice(2)}`],
-  })) as RawLog[];
+  // `Attested(bytes32 indexed kind, bytes32 root, address indexed by, uint256 at)`
+  // has TWO indexed parameters, so a log carries three topics: signature,
+  // kind, by. `by` is therefore topic2 — a filter that puts it at topic3
+  // matches nothing on a strict node. anvil is lenient about the extra
+  // position, which is exactly why a fork rehearsal could not catch this.
+  const topics = [topic0, null, `0x000000000000000000000000${anchorer.slice(2).toLowerCase()}`];
+  const logs: RawLog[] = [];
+  const head = publicClient.getBlockNumber ? await publicClient.getBlockNumber() : null;
+  if (head === null) {
+    logs.push(...((await publicClient.getLogs({ address: contract, fromBlock, toBlock: 'latest', topics })) as RawLog[]));
+  } else {
+    for (let from = fromBlock; from <= head; from += WINDOW + 1n) {
+      const to = from + WINDOW > head ? head : from + WINDOW;
+      logs.push(...((await publicClient.getLogs({ address: contract, fromBlock: from, toBlock: to, topics })) as RawLog[]));
+    }
+  }
   return logs
     .map((log) => {
       const data = log.data.slice(2);
@@ -146,7 +166,7 @@ export async function readAttestations(
         kind,
         kindHash,
         root,
-        by: log.topics[3] ? (`0x${log.topics[3].slice(26)}` as `0x${string}`) : anchorer,
+        by: log.topics[2] ? (`0x${log.topics[2].slice(26)}` as `0x${string}`) : anchorer,
         tx: (log.transactionHash ?? '0x') as `0x${string}`,
         blockNumber: block.toString(),
         at: at * 1000,

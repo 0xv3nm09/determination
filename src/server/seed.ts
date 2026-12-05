@@ -56,7 +56,11 @@ const BOUNDARY_VECTORS: BispVector[] = [
 ];
 
 const wipe = () => {
-  db.exec('DELETE FROM ledger; DELETE FROM determinations; DELETE FROM counterexamples; DELETE FROM sweeps; DELETE FROM kv;');
+  // `kv` is deliberately NOT wiped: it holds `implBaseline`, the frozen
+  // EIP-1967 implementation hash that drift detection compares against.
+  // Clearing it would silently re-freeze the baseline on the next read, so a
+  // processor upgrade would be adopted as the new normal instead of reported.
+  db.exec('DELETE FROM ledger; DELETE FROM determinations; DELETE FROM counterexamples; DELETE FROM sweeps;');
 };
 
 async function main() {

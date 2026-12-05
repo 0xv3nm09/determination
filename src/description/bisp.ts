@@ -115,10 +115,23 @@ export function ruleWithCutoffs(
   v: PublishedVector,
   standardCutoff: number,
   pwdCutoff: number,
+  /**
+   * Which of the three exclusions the version applies. Defaults to all three,
+   * which is what every what-if in the registry does today. The shape is
+   * declared inline rather than imported: this file shares no types with
+   * src/rule either (see the independence contract above).
+   */
+  applied: { govtEmployee: boolean; govtEmployeeSpouse: boolean; largeLandholder: boolean } = {
+    govtEmployee: true,
+    govtEmployeeSpouse: true,
+    largeLandholder: true,
+  },
 ): boolean {
   const incomeOk = v.pmt <= standardCutoff;
   const pwdOk = v.disabledMember && v.pmt <= pwdCutoff;
   const excluded =
-    v.govtEmployee || v.govtEmployeeSpouse || v.largeLandholder;
+    (applied.govtEmployee && v.govtEmployee) ||
+    (applied.govtEmployeeSpouse && v.govtEmployeeSpouse) ||
+    (applied.largeLandholder && v.largeLandholder);
   return (incomeOk || pwdOk) && !excluded;
 }

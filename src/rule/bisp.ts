@@ -53,9 +53,9 @@ export interface Exclusions {
  * src/description/bisp.ts). They are a parameter so a version can be
  * compiled without them.
  */
-export const BISP_EXCLUSIONS: Exclusions = { govtEmployee: true, govtEmployeeSpouse: true, largeLandholder: true };
+export const BISP_EXCLUSIONS: Readonly<Exclusions> = Object.freeze({ govtEmployee: true, govtEmployeeSpouse: true, largeLandholder: true });
 
-export const NO_EXCLUSIONS: Exclusions = { govtEmployee: false, govtEmployeeSpouse: false, largeLandholder: false };
+export const NO_EXCLUSIONS: Readonly<Exclusions> = Object.freeze({ govtEmployee: false, govtEmployeeSpouse: false, largeLandholder: false });
 
 export const BISP_NIN = 11;
 export const BISP_NOUT = 1;

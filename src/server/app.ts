@@ -66,7 +66,9 @@ const SWEEP_PER_MIN = Number(process.env.SWEEP_PER_MIN ?? 6);
 /** An on-chain sweep is also 1,616 RPC calls against a rate-limited public endpoint. */
 const CHAIN_SWEEP_PER_MIN = Number(process.env.CHAIN_SWEEP_PER_MIN ?? 3);
 /** Judging deployment: tighter limits, minimal retention, census scan off. */
-const PUBLIC_DEMO = Boolean(process.env.PUBLIC_DEMO);
+// Parsed explicitly: Boolean('false') is true, so the spelling most likely to
+// be reached for in order to turn this OFF would have turned it on.
+const PUBLIC_DEMO = /^(1|true|yes|on)$/i.test(process.env.PUBLIC_DEMO ?? '');
 
 // ---------- kv ----------
 function kvGet(key: string): string | null {
@@ -295,7 +297,15 @@ export async function buildApp(): Promise<FastifyInstance> {
     throw new Error(`registry integrity failed: ${integrity.problems.join('; ')}`);
   }
 
-  const app = Fastify({ logger: false, bodyLimit: 16 * 1024 });
+  // TRUST_PROXY is required behind a reverse proxy: without it every visitor
+  // shares the proxy's address, so one person's sweep rate-limits everyone
+  // else. With no proxy in front it must stay off, or a caller can spoof
+  // X-Forwarded-For and mint themselves a fresh rate-limit bucket per request.
+  const app = Fastify({
+    logger: false,
+    bodyLimit: 16 * 1024,
+    trustProxy: /^(1|true|yes|on)$/i.test(process.env.TRUST_PROXY ?? ''),
+  });
 
   // ---------- status ----------
   app.get('/api/health', async () => {
@@ -448,6 +458,11 @@ export async function buildApp(): Promise<FastifyInstance> {
     const to = q.to ?? '';
     if (!to) return reply.code(400).send({ error: 'to is required' });
     const onChain = q.onChain === '1';
+    // Even the local path evaluates both versions over all 1,616 vectors twice
+    // (once against each independent description), so it is not free either.
+    if (rateLimited(`drift:${req.ip}`, VERIFY_PER_MIN)) {
+      return reply.code(429).send({ error: 'rate limit — each drift computation evaluates both versions over every profile' });
+    }
     if (onChain && rateLimited(`drift:chain:${req.ip}`, CHAIN_SWEEP_PER_MIN)) {
       return reply.code(429).send({ error: 'on-chain drift proof is limited to a few per minute' });
     }
@@ -538,7 +553,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
 
   // ---------- static web ----------
-  if (existsSync(webDist)) {
+  const hasWeb = existsSync(webDist);
+  if (hasWeb) {
     await app.register(fastifyStatic, {
       root: webDist,
       prefix: '/',
@@ -551,11 +567,19 @@ export async function buildApp(): Promise<FastifyInstance> {
         else reply.header('cache-control', 'no-cache');
       },
     });
-    app.setNotFoundHandler((req, reply) => {
-      if (req.url.startsWith('/api')) return reply.code(404).send({ error: 'not found' });
-      return reply.sendFile('index.html');
-    });
   }
+
+  /**
+   * Registered unconditionally. An unknown /api route answers with this
+   * server's own JSON shape whether or not the web app has been built — a
+   * server running the API alone must not fall back to Fastify's default
+   * body, and `npm test` must pass on a fresh clone before `build:web` runs.
+   */
+  app.setNotFoundHandler((req, reply) => {
+    if (req.url.startsWith('/api')) return reply.code(404).send({ error: 'not found' });
+    if (hasWeb) return reply.sendFile('index.html');
+    return reply.code(404).send({ error: 'not found — the web app is not built; run `npm run build:web`' });
+  });
 
   return app;
 }

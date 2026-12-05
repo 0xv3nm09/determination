@@ -160,7 +160,13 @@ export async function executeTapeout(ctx: TapeoutContext): Promise<TapeoutOutcom
   // 3. Locate the circuit BY ITS BYTES — the TapedOut event carries no id,
   //    and another tape-out may have landed in the same window.
   const nextIdAfter = Number(await publicClient.readContract({ address: processor, abi: processorAbi, functionName: 'nextId' }));
-  const candidates = [Number(predicted), ...Array.from({ length: Math.max(0, nextIdAfter - Number(plan.nextId)) }, (_, i) => Number(plan.nextId) + i)];
+  // The window is widened by a margin either side: `nextId` can read stale
+  // behind a load balancer, and by this point the transaction is already paid
+  // for, so it is worth looking hard before reporting anything as a failure.
+  const MARGIN = 8;
+  const lo = Math.max(1, Number(plan.nextId) - MARGIN);
+  const hi = Math.max(nextIdAfter, Number(predicted)) + MARGIN;
+  const candidates = [Number(predicted), ...Array.from({ length: Math.max(0, hi - lo + 1) }, (_, i) => lo + i)];
   let circuitId = -1;
   for (const id of new Set(candidates)) {
     const bytes = (await publicClient.readContract({ address: processor, abi: processorAbi, functionName: 'netlist', args: [BigInt(id)] }).catch(() => null)) as string | null;
@@ -169,7 +175,15 @@ export async function executeTapeout(ctx: TapeoutContext): Promise<TapeoutOutcom
       break;
     }
   }
-  if (circuitId < 0) throw new Error('FR-02 FAILED: no circuit on this processor holds the compiled bytes');
+  if (circuitId < 0) {
+    // The transaction succeeded; only the lookup failed. Say so, because the
+    // money has already moved and the obvious reaction — run it again — would
+    // pay twice.
+    throw new Error(
+      `the tape-out transaction SUCCEEDED (${tapeoutTx}) but no circuit in ids ${lo}..${hi} on ${processor} holds the compiled bytes. ` +
+        `DO NOT re-run blindly: re-read nextId in a minute and look for netlist sha256 ${rule.netlistSha256.slice(0, 16)}… before paying again.`,
+    );
+  }
 
   // 4. FR-02 — read the bytes back, pinned, and compare.
   const head = await publicClient.getBlock({ blockTag: 'latest' });

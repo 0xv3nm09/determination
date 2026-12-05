@@ -48,8 +48,14 @@ export interface SweepSummary {
   chainAnswered: number;
   /** chainOut === circuitOut, among answered */
   chainAgrees: number;
-  /** all legs that ran agree */
-  threeWayAgrees: number;
+  /** Agreements across the legs that ACTUALLY ran — netlistAgrees for a two-leg sweep. */
+  agrees: number;
+  /**
+   * Only set when all three legs ran; null otherwise. A two-leg sweep must not
+   * serve a number under this name: the API is read directly, and a reader who
+   * sees `threeWayAgrees: 1616` next to `legs: 2` has been told something false.
+   */
+  threeWayAgrees: number | null;
   netlistSha256: string;
   gateCount: number;
   byteLength: number;
@@ -89,7 +95,7 @@ interface SweepRow {
   netlistSha256: string;
   gateCount: number;
   byteLength: number;
-  checkedAgainst: 'published-literal' | 'parameterised';
+  checkedAgainst: 'published-literal' | 'cut-offs-only-literal' | 'parameterised';
 }
 
 const count = (sweepId: number, status: RowStatus): number =>
@@ -112,7 +118,8 @@ export function summaryFromRow(r: SweepRow): SweepSummary {
     netlistAgrees: r.netlistAgrees,
     chainAnswered: r.chainAnswered,
     chainAgrees: r.chainAgrees,
-    threeWayAgrees: r.threeWayAgrees,
+    agrees: r.legs === 3 ? r.threeWayAgrees : r.netlistAgrees,
+    threeWayAgrees: r.legs === 3 ? r.threeWayAgrees : null,
     netlistSha256: r.netlistSha256,
     gateCount: r.gateCount,
     byteLength: r.byteLength,
@@ -264,7 +271,8 @@ export async function runSweep(
   // Retention: the sweep is deterministic, so an old one adds nothing a
   // re-run cannot produce — keep the latest few per rule so the table cannot
   // grow without bound under a judge's cursor.
-  const keep = Number(process.env.SWEEP_RETAIN_PER_RULE ?? (process.env.PUBLIC_DEMO ? 1 : 5));
+  const publicDemo = /^(1|true|yes|on)$/i.test(process.env.PUBLIC_DEMO ?? '');
+  const keep = Number(process.env.SWEEP_RETAIN_PER_RULE ?? (publicDemo ? 1 : 5));
   db.prepare(
     `DELETE FROM counterexamples WHERE ruleId = ? AND sweepId NOT IN (
        SELECT sweepId FROM sweeps WHERE ruleId = ? ORDER BY sweepId DESC LIMIT ?)`,

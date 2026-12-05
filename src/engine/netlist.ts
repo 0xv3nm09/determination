@@ -42,6 +42,10 @@ export class NetlistError extends Error {}
 
 export function decodeNetlist(hex: string): NetlistRecord[] {
   if (!hex.startsWith('0x')) throw new NetlistError('netlist must be 0x-prefixed');
+  // Buffer.from(_, 'hex') silently truncates at the first non-hex character
+  // and drops a trailing nibble, so without this a malformed netlist decodes
+  // to FEWER records with no error and every bounds check below is bypassed.
+  if (!/^0x([0-9a-fA-F]{2})*$/.test(hex)) throw new NetlistError('netlist is not whole hex bytes');
   const bytes = Buffer.from(hex.slice(2), 'hex');
   const records: NetlistRecord[] = [];
   let i = 0;

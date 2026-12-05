@@ -12,7 +12,12 @@ describe('the exhaustive sweep, local legs', () => {
     const s = await runSweep(PUBLISHED_RULE_ID);
     expect(s.total).toBe(1616);
     expect(s.netlistAgrees).toBe(1616);
-    expect(s.threeWayAgrees).toBe(1616);
+    expect(s.legs).toBe(2);
+    // The legs that ran all agree …
+    expect(s.agrees).toBe(1616);
+    // … and a two-leg sweep does NOT report a three-way count. Anything else
+    // would serve `threeWayAgrees: 1616` beside `legs: 2` over the API.
+    expect(s.threeWayAgrees).toBeNull();
     expect(s.disagreements).toEqual({ agree: 1616, netlist_vs_description: 0, chain_vs_netlist: 0, chain_unavailable: 0 });
     expect(s.checkedAgainst).toBe('published-literal');
     expect(s.netlistSha256).toBe('35f8dc5234954d485c3ee19a523a85518f8128a9be5edaaad2e35097fd168380');
