@@ -44,15 +44,18 @@
   },
   "differential": {
     "gate": "differential",
-    "status": "PASS",
-    "detail": "decoder + evaluator + encoder: 25 combinational circuits match eval() on every swept vector; round-trips byte-exact",
-    "block": "0xe28b0e2385b00c6dd620b624ff4be19bfe39ac59a7e915a8e229cda7c3cff38a",
+    "status": "FAIL",
+    "detail": "1 circuit(s) disagree with on-chain eval() or failed to round-trip",
+    "block": "0xba2e8cf9e3e7947fcf27aac5718c70f5654eaa57c5d77511934b30fe0c8550e5",
     "counts": {
-      "circuitsPass": 25,
-      "circuitsRtOnly": 4,
-      "circuitsFail": 0
+      "circuitsPass": 30,
+      "circuitsPartial": 0,
+      "circuitsRtOnly": 5,
+      "circuitsFail": 1,
+      "randomVectors": 673,
+      "unanswered": 0
     },
-    "ts": 1795760022365
+    "ts": 1796503321395
   },
   "chain-sweep": {
     "gate": "chain-sweep",
