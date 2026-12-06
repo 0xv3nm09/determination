@@ -2,7 +2,7 @@
 
 Every claim this project makes, and the command that re-establishes it. Nothing here asks to be taken on trust.
 
-Run everything: `npm run gates` (six gates, against live X Layer mainnet) and `npm test` (179 tests, no network).
+Run everything: `npm run gates` (six gates, against live X Layer mainnet) and `npm test` (214 tests, no network).
 
 ## The gates
 

@@ -18,7 +18,7 @@ every page is populated before anything is clicked.
 Verify as you go:
 
 ```bash
-npm test              # 179 tests, no network
+npm test              # 214 tests, no network
 npm run gates         # six gates, live against X Layer mainnet (~2 min)
 npm run check         # tsc --noEmit
 ```
