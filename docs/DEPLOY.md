@@ -84,14 +84,24 @@ site with no circuit behind it proves nothing.
 ## 5 — A server
 
 ```bash
-cp .env.example .env     # set HOST=0.0.0.0 behind a reverse proxy; leave the key fields empty
-npm ci && npm run build:web
-npm start
+cp .env.example .env     # bind 127.0.0.1; a same-box proxy reaches it there. Leave the key fields empty
+npm ci && npm ci --prefix web     # two package.json files, two lockfiles
+npm run build:web && npm run seed && npm start
 ```
 
 Put TLS and a reverse proxy in front; the app binds `127.0.0.1` by default on purpose. Persist
 `data/` for the ledger. `RATE_LIMIT_PER_MIN` caps determinations per IP, because every determination
-appends a ledger row.
+appends a ledger row. Behind the proxy, set `TRUST_PROXY=1` or every visitor shares the proxy's
+rate-limit bucket, and `PUBLIC_DEMO=1` for the judge-facing limits.
+
+On Ubuntu, [`deploy/vm.sh`](../deploy/vm.sh) does all of it — node, clone, install, build, seed,
+`.env`, a systemd unit, and a caddy block with a free sslip.io TLS name — and is safe to re-run
+after every push:
+
+```bash
+sudo bash deploy/vm.sh 139.84.166.142
+# → https://determination.139-84-166-142.sslip.io
+```
 
 ## Publishing to mainnet (optional, spends OKB)
 
@@ -100,6 +110,10 @@ npm run tapeout:plan                 # the exact unsigned transaction and live f
 TAPEOUT_PRIVATE_KEY=0x… TAPEOUT_SPEND_CONFIRM=SPEND-OKB-ON-XLAYER-MAINNET \
   npm run tapeout:execute -- --all
 ```
+
+Both operator CLIs also read the key and confirmation from `.env` if it exists — inline
+variables on the command line always win over the file, so a stale `.env` line can never
+override an explicit one.
 
 Roughly 0.006 OKB per 46-gate circuit. Use an account with **no code at its address**. After it lands,
 the circuit's bytes are read back and byte-compared before the registry will call it live.

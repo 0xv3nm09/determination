@@ -22,6 +22,7 @@
     "anchor:rehearse": "tsx src/anchor/cli.ts rehearse",
     "anchor:deploy": "tsx src/anchor/cli.ts deploy",
     "anchor": "tsx src/anchor/cli.ts anchor",
+    "anchor:attest": "tsx src/anchor/cli.ts attest",
     "test:watch": "vitest",
     "build:verifier": "tsx src/verifier/build.ts"
   },

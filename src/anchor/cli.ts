@@ -16,12 +16,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Account, Hex, PublicClient, Transport, WalletClient } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
+import { loadOperatorEnv } from '../env.js';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const evidenceDir = path.join(repoRoot, 'evidence');
 const DEFAULT_FORK = 'http://127.0.0.1:8546';
 
 const [command, ...argv] = process.argv.slice(2);
+loadOperatorEnv();
 const forkUrl = (): string => {
   const i = argv.indexOf('--fork');
   return i >= 0 && argv[i + 1] && !argv[i + 1]!.startsWith('--') ? argv[i + 1]! : DEFAULT_FORK;

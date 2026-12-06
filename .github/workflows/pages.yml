@@ -1,0 +1,43 @@
+# Publishes the standalone verifier (verifier/index.html) to GitHub Pages.
+#
+# Not triggered by pushes on purpose: Pages is unavailable while the repo is
+# private, and a queue of red runs reads worse than no workflow. Run it by
+# hand the moment the repo goes public:
+#
+#   gh workflow run pages.yml --repo 0xv3nm09/determination
+#
+# The page is one self-contained file that talks to no host but the X Layer
+# RPC, so this is the whole deployment — no server, no secrets, no cost.
+name: pages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run build:verifier
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: verifier
+      - id: deploy
+        uses: actions/deploy-pages@v4

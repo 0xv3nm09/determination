@@ -22,12 +22,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { formatUnits, type Hex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
+import { loadOperatorEnv } from '../env.js';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const evidenceDir = path.join(repoRoot, 'evidence');
 const DEFAULT_FORK = 'http://127.0.0.1:8546';
 
 const [command, ...argv] = process.argv.slice(2);
+loadOperatorEnv();
 const value = (name: string): string | undefined => {
   const i = argv.indexOf(name);
   return i >= 0 && argv[i + 1] !== undefined && !argv[i + 1]!.startsWith('--') ? argv[i + 1] : undefined;

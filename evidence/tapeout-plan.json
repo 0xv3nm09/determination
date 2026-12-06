@@ -14,8 +14,8 @@
   "processorName": "OrderGuard",
   "transistors": "0x8e71FC45ff47E5a7bA1ad2960793ebAdD2739D9e",
   "readAt": {
-    "blockNumber": "77734397",
-    "blockHash": "0x328c7fea4003fa4f73630bafafdc854c2545a42e7aadd09dab50ba5b93edfbc3"
+    "blockNumber": "77775179",
+    "blockHash": "0xca5c61072385019ded3250027a9fee8c4d40875e94d50e245c2e88376caea242"
   },
   "fees": {
     "tapeout": {
@@ -42,11 +42,11 @@
   },
   "supply": {
     "cap": "10000",
-    "minted": "2345",
-    "remaining": "7655",
+    "minted": "2659",
+    "remaining": "7341",
     "sufficient": true
   },
-  "nextId": "37",
+  "nextId": "44",
   "steps": [
     {
       "step": "mint",
@@ -78,5 +78,5 @@
       }
     }
   ],
-  "builtAt": 1796503435783
+  "builtAt": 1796544217907
 }
