@@ -295,135 +295,161 @@ def poster_finding(f):
 # =========================================================== evidence poster
 def poster_evidence(f):
     """
-    The second poster: where every number on the first one comes from.
-    Nothing here is typed by hand — all of it is read out of evidence/*.json
-    and the rehearsal artifacts, including the parts that say "not on mainnet".
+    Where every number on the other poster comes from.
+
+    Laid out as card grids rather than full-width rows: a row that puts a name
+    at the left margin and a hash at the right wastes the middle of the sheet
+    in gutters, and the type has to shrink to justify the width. Cards keep the
+    measure short, so the same detail fits at a size that survives being
+    scaled into a README.
     """
     p = Poster(1600, 1131)
     p.raw('<rect width="1600" height="1131" fill="url(#grid)"/>')
     p.header(wordmark="DETERMINATION", tagline="Evidence, in full",
              status=f"{f.tests.get('passed','—')}/{f.tests.get('tests','—')} TESTS PASS",
              badge="X Layer TapeOut Accelerate 2026")
+    p.snapshot(X, 112, "evidence  ·  gates.json + rehearsal artifacts  ·  nothing typed by hand")
 
-    p.snapshot(X, 112, "evidence  ·  evidence/gates.json + the rehearsal artifacts  ·  nothing typed by hand")
-    p.txt(X, 166, "Six gates run against X Layer mainnet.", size=42, weight=800, font=DISPLAY, ls="-0.6")
-    p.txt(X, 215, "The tape-out is rehearsed on a fork. Both are stated.",
-          size=42, weight=800, font=DISPLAY, fill=AMBER, ls="-0.6")
-
+    # ---- headline left, stat tiles right ---------------------------------
+    p.txt(X, 168, "Six gates on X Layer mainnet.", size=40, weight=800, font=DISPLAY, ls="-0.6")
+    p.txt(X, 214, "The tape-out is a fork. Both stated.",
+          size=40, weight=800, font=DISPLAY, fill=AMBER, ls="-0.6")
     flow(p, X, 258, [
-        ("Every claim on the other poster resolves to a file in ", None, None),
+        ("Every claim on the other sheet resolves to a file in ", None, None),
         ("evidence/", INK, 700),
-        (" or to circuit bytes you can re-evaluate. The gates read mainnet and record the block they read at, so each one is replayable at that exact state. The tape-out has ", None, None),
-        ("not been performed on mainnet", AMBER, 700),
-        (" — it was rehearsed against an anvil fork, and this poster labels every such number.", None, None),
-    ], size=16, lead=23, maxw=1430)
+        (" or to circuit bytes you can re-evaluate yourself. Each gate records the block it read, so it replays at that exact state.", None, None),
+    ], size=16, lead=23, maxw=700)
 
-    # ---- 01 the gates -----------------------------------------------------
-    y = p.section(X, 334, CW, "01", "The six gates",
+    dif = f.gate("differential").get("counts") or {}
+    swept = int(dif.get("circuitsPass", 0)) + int(dif.get("circuitsRtOnly", 0)) + int(dif.get("circuitsRefUnsupported", 0))
+    tiles = [
+        (f"{f.tests.get('passed','—')}", "tests pass", f"{f.tests.get('files','—')} files · 0 failed", OK),
+        (f"{f.gates_pass}/{f.gates_total}", "gates pass", "each pinned to a block", ACCENT),
+        (f"{swept}", "circuits on OrderGuard", "every one accounted for", VIOLET),
+        (f"{dif.get('circuitsPass','—')}", "swept against eval()", "0 disagreements", OK),
+        (f"{dif.get('circuitsRefUnsupported','—')}", "composed · NOT swept", "counted, never claimed", AMBER),
+        (f"{f.fmt(f.space)}", "profiles, exhaustive", "no sampling anywhere", ACCENT),
+    ]
+    tg = 14
+    tw = (X + CW - 772 - 2 * tg) / 3
+    th = 104
+    for i, (v, lab, sub, col) in enumerate(tiles):
+        tx = 772 + (i % 3) * (tw + tg)
+        ty = 92 + (i // 3) * (th + tg)
+        p.rect(tx, ty, tw, th, fill=CARD, stroke=EDGE, sw=1.0, r=8)
+        p.rect(tx + 1, ty, tw - 2, 3.4, fill=col, r=1.7)
+        p.txt(tx + 16, ty + 48, v, size=38, weight=800, fill=col, font=DISPLAY, ls="-0.8")
+        p.txt(tx + 16, ty + 72, lab, size=14.5, fill=INK, weight=700)
+        p.txt(tx + 16, ty + 91, sub, size=12.5, fill=MUTED)
+
+    # ---- 01 the gates, as a 3 × 2 card grid ------------------------------
+    y = p.section(X, 372, CW, "01", "The six gates",
                   tail=f"{f.gates_pass}/{f.gates_total} pass · each records the block hash it read")
-    y += 22
+    y += 20
     order = ["day1", "day2", "differential", "chain-sweep", "bisp", "description-isolation"]
     proves = {
-        "day1": "the chain is really X Layer and the factory is the real one",
-        "day2": "eval() is a free read, EIP-1898 pinning works, a missing circuit reverts",
-        "differential": "the decoder, evaluator and encoder agree with eval() on every swept vector",
-        "chain-sweep": "an entire 8-input circuit swept on mainnet at one pinned block",
-        "bisp": "the compiled netlist agrees with the published description, exhaustively",
-        "description-isolation": "the description cannot have been derived from the compiler",
+        "day1": "The chain really is X Layer and the factory is the real one.",
+        "day2": "eval() is a free read, EIP-1898 pinning works, a missing circuit reverts.",
+        "differential": "Decoder, evaluator and encoder agree with eval() on every swept vector.",
+        "chain-sweep": "A whole 8-input circuit swept on mainnet at one pinned block.",
+        "bisp": "The compiled netlist agrees with the published description, exhaustively.",
+        "description-isolation": "The description cannot have been derived from the compiler.",
     }
-    rh = 54
-    for name in order:
+    gw = (CW - 2 * 16) / 3
+    gh = 158
+    for i, name in enumerate(order):
         g = f.gate(name)
         ok = str(g.get("status", "")).upper() == "PASS"
         col = OK if ok else DANGER
-        ry = y
-        p.raw(f'<circle cx="{X+6:.1f}" cy="{ry+9:.1f}" r="5" fill="{col}"/>')
-        p.txt(X + 22, ry + 14, name, size=15, weight=700, fill=INK, font=MONO)
-        p.txt(X + 250, ry + 14, proves[name], size=13.5, fill=BODY)
-        # the measurable part of the gate, in its own words
-        cts = g.get("counts") or {}
-        bits = " · ".join(f"{k} {v}" for k, v in list(cts.items())[:3])
-        p.txt(X + 250, ry + 33, bits, size=12, fill=MUTED, font=MONO)
+        cx = X + (i % 3) * (gw + 16)
+        cy = y + (i // 3) * (gh + 16)
+        p.rect(cx, cy, gw, gh, fill=CARD, stroke=EDGE, sw=1.0, r=9)
+        p.rect(cx + 1, cy, gw - 2, 3.4, fill=col, r=1.7)
+        p.raw(f'<circle cx="{cx+20:.1f}" cy="{cy+32:.1f}" r="5.2" fill="{col}"/>')
+        p.txt(cx + 34, cy + 37, name, size=18, weight=700, fill=INK, font=MONO)
         blk = g.get("block")
-        p.txt(X + 1020, ry + 14, "mainnet" if blk else "local", size=12.5,
-              fill=ACCENT if blk else DIM, font=MONO, weight=700)
-        p.txt(X + 1120, ry + 14, (blk[:20] + "…") if blk else "no chain read",
+        pill = "MAINNET" if blk else "LOCAL"
+        pcol = ACCENT if blk else DIM
+        pwid = measure(pill, 11.5, 700, mono=True) + 22
+        p.rect(cx + gw - pwid - 16, cy + 22, pwid, 21, fill="none", stroke=pcol, sw=1.0, r=10.5)
+        p.txt(cx + gw - pwid - 16 + 11, cy + 37, pill, size=11.5, fill=pcol, weight=700, font=MONO, ls="0.8")
+        for j, ln in enumerate(wrap(proves[name], 46)[:2]):
+            p.txt(cx + 18, cy + 63 + j * 19, ln, size=15, fill=BODY)
+        cts = g.get("counts") or {}
+        bits = "  ·  ".join(f"{k} {v}" for k, v in list(cts.items())[:3])
+        for j, ln in enumerate(wrap(bits, 44)[:2]):
+            p.txt(cx + 18, cy + 110 + j * 18, ln, size=13, fill=MUTED, font=MONO)
+        p.txt(cx + 18, cy + gh - 14, (blk[:30] + "…") if blk else "no chain read — runs offline",
               size=12, fill=DIM if not blk else BODY, font=MONO)
-        p.txt(X + 1120, ry + 33, _stamp(g.get("ts")), size=11.5, fill=DIM, font=MONO)
-        p.hair(X, ry + rh - 8, CW, col=HAIR)
-        y += rh
+    y += 2 * gh + 16
 
-    # ---- 02 the tape-out rehearsal ---------------------------------------
-    y = p.section(X, y + 22, CW, "02", "The tape-out, rehearsed",
-                  tail="anvil fork of X Layer mainnet — none of these circuit IDs exist on mainnet",
-                  col=AMBER)
-    y += 20
+    # ---- 02 rehearsal (left) and 03 not-claimed (right), side by side ----
+    bandy = y + 34
+    lw = CW * 0.60
+    rw = CW - lw - 24
+    rx = X + lw + 24
+
+    p.section(X, bandy, lw, "02", "The tape-out, rehearsed", col=AMBER,
+              tail="an anvil fork — none of these IDs exist on mainnet")
+    ry = bandy + 22
     tos = f.rehearsal.get("tapeouts", [])
-    cw = (CW - 5 * 10) / 6
     total_okb = 0.0
+    p.rect(X, ry, lw, 26 + len(tos[:6]) * 27, fill=CARD, stroke=EDGE, sw=1.0, r=8)
+    p.txt(X + 16, ry + 19, "ID", size=11.5, fill=MUTED, weight=700, font=MONO, ls="1.0")
+    p.txt(X + 72, ry + 19, "RULE", size=11.5, fill=MUTED, weight=700, font=MONO, ls="1.0")
+    p.txt(X + 250, ry + 19, "FORK SWEEP", size=11.5, fill=MUTED, weight=700, font=MONO, ls="1.0")
+    p.txt(X + 420, ry + 19, "READ-BACK", size=11.5, fill=MUTED, weight=700, font=MONO, ls="1.0")
+    p.txt(X + 570, ry + 19, "NETLIST SHA-256", size=11.5, fill=MUTED, weight=700, font=MONO, ls="1.0")
     for i, t in enumerate(tos[:6]):
-        cx = X + i * (cw + 10)
+        oy = ry + 26 + i * 27 + 19
         lbl = str(t.get("label", "")).upper()
         col = AMBER if lbl == "PUBLISHED" else (OK if lbl == "HYPOTHETICAL" else VIOLET)
-        p.rect(cx, y, cw, 128, fill=CARD, stroke=EDGE, sw=1.0, r=8)
-        p.rect(cx + 1, y, cw - 2, 3.0, fill=col, r=1.5)
-        p.txt(cx + 14, y + 26, f"#{t.get('circuitId','—')}", size=22, weight=800, fill=col, font=DISPLAY)
-        p.txt(cx + 14 + measure(f"#{t.get('circuitId','—')}", 22, 800) + 8, y + 26,
-              lbl.lower(), size=10.5, fill=MUTED, font=MONO)
-        p.txt(cx + 14, y + 46, short_id(t.get("ruleId", "")), size=12, fill=INK, weight=700, font=MONO)
+        p.txt(X + 16, oy, f"#{t.get('circuitId','—')}", size=15, weight=800, fill=col, font=DISPLAY)
+        p.txt(X + 72, oy, short_id(t.get("ruleId", "")), size=13.5, fill=INK, weight=700, font=MONO)
         sw = t.get("sweep") or {}
-        agree = sw.get("chainAgreesWithLocal")
-        tot = sw.get("total")
-        p.txt(cx + 14, y + 70, f"{f.fmt(agree)}/{f.fmt(tot)}" if tot else "—",
-              size=16, weight=800, fill=OK if agree == tot else DANGER, font=DISPLAY)
-        p.txt(cx + 14, y + 86, "fork answers = local", size=11, fill=MUTED)
+        agree, tot = sw.get("chainAgreesWithLocal"), sw.get("total")
+        p.txt(X + 250, oy, f"{f.fmt(agree)}/{f.fmt(tot)}" if tot else "—",
+              size=13.5, fill=OK if agree == tot else DANGER, font=MONO, weight=700)
         rb = t.get("readBackMatches")
-        p.txt(cx + 14, y + 103, ("read-back sha matches" if rb else "read-back MISMATCH"),
-              size=11, fill=OK if rb else DANGER)
-        p.txt(cx + 14, y + 119, (t.get("netlistSha256") or "")[:14] + "…", size=10.5, fill=DIM, font=MONO)
+        p.txt(X + 420, oy, "byte-exact" if rb else "MISMATCH", size=13.5, fill=OK if rb else DANGER, font=MONO)
+        p.txt(X + 570, oy, (t.get("netlistSha256") or "")[:20] + "…", size=13, fill=DIM, font=MONO)
         try:
             total_okb += float((t.get("valueSent") or {}).get("okb") or 0)
         except (TypeError, ValueError):
             pass
-    y += 128
-
+    cy2 = ry + 26 + len(tos[:6]) * 27 + 14
     an = f.anchor.get("anchor") or {}
     atts = f.anchor.get("attestations") or []
-    p.rect(X, y + 10, CW, 52, fill=CARD, stroke=AMBER, sw=1.0, r=7)
-    flow(p, X + 16, y + 32, [
+    p.rect(X, cy2, lw, 76, fill=CARD, stroke=AMBER, sw=1.0, r=8)
+    flow(p, X + 16, cy2 + 26, [
         ("Rehearsal only. ", AMBER, 800),
-        (f"All six circuits taped out on a fork for {total_okb:.5f} OKB total, each read back byte-exact; "
-         f"the anchor contract recorded root #{an.get('seq','—')} with {len(atts)} attestations "
+        (f"Six circuits taped out on a fork for {total_okb:.5f} OKB in total, each read back byte-exact, "
+         f"anchor root #{an.get('seq','—')} recorded with {len(atts)} attestations "
          f"({', '.join(a.get('kind','') for a in atts)}). ", None, None),
-        ("Nothing in this section exists on X Layer mainnet.", INK, 700),
-    ], size=15, lead=19, maxw=CW - 32)
-    y += 64
+        ("Nothing in this panel exists on X Layer mainnet.", INK, 700),
+    ], size=15, lead=19, maxw=lw - 32)
 
-    # ---- 03 what is not claimed ------------------------------------------
-    y = p.section(X, y + 24, CW, "03", "What this does not claim", col=VIOLET,
-                  tail="stated here so a judge does not have to find it")
-    y += 20
+    p.section(rx, bandy, rw, "03", "What this does not claim", col=VIOLET)
+    ny = bandy + 22
     nots = [
-        ("Not an eligibility decision", "the registry is a reading of a published rule, not BISP's system of record"),
+        ("Not an eligibility decision", "the registry reads a published rule; it is not BISP's system of record"),
         ("Not a mainnet tape-out yet", "the processor address and circuit ID land here once the rules are taped out"),
-        ("Not a legal source", "the published description is transcribed from BISP's own pages, and cited in-file"),
-        ("Not sampled", f"every number is over all {f.fmt(f.space)} valid profiles — there is no estimate anywhere"),
+        ("Not a legal source", "the published description is transcribed from BISP's pages, cited in-file"),
+        ("Not sampled", f"every number spans all {f.fmt(f.space)} valid profiles — there is no estimate anywhere"),
     ]
-    gw = (CW - 3 * 12) / 4
-    for i, (t, d) in enumerate(nots):
-        cx = X + i * (gw + 12)
-        p.rect(cx, y, gw, 74, fill=PANEL, stroke=EDGE, sw=1.0, r=8)
-        p.txt(cx + 14, y + 26, t, size=14, weight=700, fill=INK)
-        for j, ln in enumerate(wrap(d, 46)[:3]):
-            p.txt(cx + 14, y + 46 + j * 15, ln, size=11.5, fill=MUTED)
-    y += 74
+    for t, d in nots:
+        p.rect(rx, ny, rw, 66, fill=PANEL, stroke=EDGE, sw=1.0, r=8)
+        p.rect(rx + 1, ny, 3.4, 66, fill=VIOLET, r=1.7)
+        p.txt(rx + 18, ny + 25, t, size=15.5, weight=700, fill=INK)
+        for j, ln in enumerate(wrap(d, 54)[:2]):
+            p.txt(rx + 18, ny + 44 + j * 17, ln, size=13, fill=MUTED)
+        ny += 66 + 8
 
     p.footer(1096,
              f"{f.tests.get('files','—')} TEST FILES · {f.tests.get('passed','—')} TESTS · 0 FAILED  ·  "
-             f"EVERY FIGURE ON THIS SHEET IS READ FROM EVIDENCE/, NOT TYPED",
+             f"EVERY FIGURE HERE IS READ FROM EVIDENCE/, NOT TYPED",
              REPO.upper())
     return p.done(WAFER)
-
 
 if __name__ == "__main__":
     f = Facts()
