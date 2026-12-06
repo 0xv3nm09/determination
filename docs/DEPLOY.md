@@ -103,6 +103,13 @@ sudo bash deploy/vm.sh 139.84.166.142
 # → https://determination.139-84-166-142.sslip.io
 ```
 
+While the repo is private, `git clone` on the server cannot work; deploy the way the live box was
+deployed on 2026-12-06: `rsync` the tree (minus `.git`, `node_modules`, `data`, `.env`), build
+`web/dist` on the operator machine and rsync that too (the box has well under 1 GB free RAM, so
+vite builds elsewhere), then `npm ci`, seed once, `.env`, systemd, and append the caddy block —
+validating the config before any reload. That deployment is live:
+**https://determination.139-84-166-142.sslip.io**
+
 ## Publishing to mainnet (optional, spends OKB)
 
 ```bash
