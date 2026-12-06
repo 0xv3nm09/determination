@@ -4,8 +4,9 @@ Five criteria, no published weights. This maps each to what the project actually
 has, and to the thing you can open or run to check it. Nothing below is asserted
 without somewhere to verify it.
 
-**The fastest route, if you have 60 seconds:** open `verifier/index.html` straight
-from this repository — no server, no install. It carries the rule's netlist bytes,
+**The fastest route, if you have 60 seconds:** open the standalone verifier —
+served live by the demo at `/verifier`, or straight from this repository as
+`verifier/index.html` — no server, no install. It carries the rule's netlist bytes,
 evaluates them in your browser gate by gate, and calls X Layer's `eval()` itself.
 
 ---
