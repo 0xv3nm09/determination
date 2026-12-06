@@ -18,3 +18,4 @@ web/tsconfig.tsbuildinfo
 
 # vitest cache
 .vitest/
+__pycache__/
