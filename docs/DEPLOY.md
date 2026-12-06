@@ -57,6 +57,9 @@ evaluates them in the browser, checks them against the rule written out inside t
 X Layer's `eval()` directly. It makes no request to any host but the RPC, so it needs no server at
 all and can go anywhere static:
 
+- **Served by this app itself, at `/verifier`** — registered as a second static mount in
+  `src/server/app.ts`, so a deployment has a working verifier URL with no Pages and no extra
+  infrastructure. This is the link the Stack page points at.
 - **Straight from the repository** — a judge can open it off disk, no install.
 - **GitHub Pages** — publish `verifier/` and the project has a live access link at no cost and with
   no infrastructure. This is the cheapest way to satisfy a submission that asks for one.

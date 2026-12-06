@@ -142,3 +142,14 @@ export function verifyChain(opts: { force?: boolean } = {}): { intact: boolean; 
   verifyCache = { count, head: headHash, result };
   return result;
 }
+
+/**
+ * The memo must not outlive the rows it described. Tests re-seed the ledger
+ * between cases, and a re-seed that lands in the same millisecond as the
+ * last one reproduces every hash byte-identically — same count, same head,
+ * same key — so a stale result from the previous case would be served.
+ * Same shape as anchor.ts's resetAnchorStatus: drop the cache, nothing else.
+ */
+export function resetVerifyCacheForTest(): void {
+  verifyCache = null;
+}

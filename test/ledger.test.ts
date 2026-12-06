@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { append, chainHeadAt, entries, verifyChain } from '../src/server/ledger.js';
+import { append, chainHeadAt, entries, resetVerifyCacheForTest, verifyChain } from '../src/server/ledger.js';
 import { db } from '../src/server/db.js';
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -9,6 +9,10 @@ const GENESIS = '0'.repeat(64);
 /** five linked entries, re-created for every test so each one starts from an intact chain */
 const seedFive = () => {
   db.exec('DELETE FROM ledger');
+  // the memo cache is module-level and survives the re-seed; two seeds that
+  // land in the same millisecond reproduce identical hashes and keys, so
+  // without this the next case can be served the previous case's answer
+  resetVerifyCacheForTest();
   for (let i = 1; i <= 5; i++) append(i % 2 ? 'determination' : 'sweep', { i, note: `entry ${i}` });
 };
 beforeEach(seedFive);
