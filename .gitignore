@@ -20,3 +20,9 @@ web/tsconfig.tsbuildinfo
 .vitest/
 __pycache__/
 
+docs/media/determination-poster.png
+docs/media/determination-poster.svg
+docs/media/determination-evidence-poster.png
+docs/media/determination-evidence-poster.svg
+docs/media/determination-criteria-poster.png
+docs/media/determination-criteria-poster.svg
