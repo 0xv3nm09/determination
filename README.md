@@ -31,6 +31,32 @@ The real application — every figure on screen is live from the API, the gate a
 
 ---
 
+## Live on X Layer mainnet
+
+Both rules are taped out. The rule is hardware, and you can run it yourself without this repository,
+without a wallet and without asking us — `eval()` is a free read.
+
+| | Circuit ID | Rule | Size |
+|---|---|---|---|
+| **Main entry** | **49** | `BISP-KAFAALAT-V2` | 46 NAND · 322 bytes |
+| **Published cut-offs only** | **48** | `BISP-KAFAALAT-V2-CUTONLY` | 37 NAND · 259 bytes |
+
+- **Processor contract (OrderGuard):** `0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355`
+- **Ledger anchor contract:** `0x99913085b21690948a318e332cd0a68dd762dae3`
+- Tape-out transactions: [main](https://www.oklink.com/xlayer/tx/0x6287a5654a54d8953c09f3d0d122f8e01cf33a6c806cc7c5e2990153fa813fa9) · [cut-offs only](https://www.oklink.com/xlayer/tx/0xeb72647e61c11d787222ac9a1d25760cf48d42aad7aec5aa852b4cd479fdaec3)
+
+Each circuit was read back from chain **byte-identical** to the compiled netlist, then evaluated on
+chain across **all 1,616 valid profiles — 1,616 of 1,616 agreeing** with the local engine, 0
+unanswered. Full record in [`docs/TAPEOUT.md`](docs/TAPEOUT.md), raw in
+[`evidence/circuit-live.json`](evidence/circuit-live.json).
+
+Because they are live, the three-way sweep runs on **three** legs rather than two: the compiled
+netlist, the independently written reading of the publication, and X Layer's own `eval()`. The four
+remaining what-if versions stay `compiled` on purpose — they exist to measure drift, and taping them
+out would add nothing the frozen bytes and published SHA-256 do not already give.
+
+---
+
 ## Read this first: where the rule stands against the publication
 
 The registry's main entry encodes the BISP Kafaalat household eligibility test. BISP's own pages were read directly on 2026-11-26 (the [Kafaalat programme page](https://bisp.gov.pk/Detail/YTgzNjkxM2YtN2ViMC00MjA5LWI0MDMtNzM4ZWJmMGVlNzc5), the [NSER page](https://bisp.gov.pk/Detail/Y2M0MjU2MDctYzE3My00YTNkLWFlODctMWNmNDM0ODhjZGFj), and the [Kifaalat guide, 2022](https://www.bisp.gov.pk/SiteImage/Misc/files/KifalatEngUrdu_2022.pdf)). This is what they establish — and the app says the same thing on every page that shows the rule.
