@@ -3,5 +3,6 @@
   "chainId": 196,
   "contract": "0x99913085b21690948a318e332cd0a68dd762dae3",
   "anchorer": "0x29A3B9A8F9021c360918150add922764FEb72D8F",
-  "deployedAt": 1796664905592
+  "deployedAt": 1796664905592,
+  "blockNumber": "77895869"
 }

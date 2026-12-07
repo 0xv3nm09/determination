@@ -35,7 +35,7 @@ export function StackPage({ health }: { health: Health | null }) {
           <Row k="address" v={short(health?.factory?.address, 12)} copy={health?.factory?.address} link={health?.factory?.address ? OKLINK.address(health.factory.address) : undefined} />
         </Panel>
         <Panel title="Processor · OrderGuard" icon={<Microchip size={15} />}>
-          <Row k="circuits" v={health?.processor?.nextId ? String(Number(health.processor.nextId) - 1) : '—'} />
+          <Row k="circuits" v={health?.processor?.nextId ? String(Number(health.processor.nextId)) : '—'} />
           <Row k="implementation" v={short(drift?.value, 10)} copy={drift?.value ?? undefined} link={drift?.value ? OKLINK.address(drift.value) : undefined} />
           <div className="mt-2 flex items-start gap-2 rounded-lg border border-edge bg-raised px-3 py-2 text-[11px] leading-relaxed text-muted">
             {drift?.changed ? <ShieldAlert size={13} className="mt-0.5 shrink-0 text-amber" /> : <ShieldCheck size={13} className="mt-0.5 shrink-0 text-ok" />}

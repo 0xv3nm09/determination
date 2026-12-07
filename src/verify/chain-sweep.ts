@@ -34,7 +34,8 @@ const nextId = Number(await client.readContract({ address: ORDERGUARD, abi: proc
 
 // the widest combinational circuit that can be enumerated exhaustively
 let best: { id: number; nIn: number; nOut: number; netlist: `0x${string}` } | null = null;
-for (let id = 1; id < nextId; id++) {
+// nextId is the LAST ASSIGNED id, so the enumeration is inclusive
+for (let id = 1; id <= nextId; id++) {
   try {
     const info = (await client.readContract({ address: ORDERGUARD, abi: processorAbi, functionName: 'circuitInfo', args: [BigInt(id)] })) as [bigint, bigint, bigint];
     const [nIn, nOut, nState] = [Number(info[0]), Number(info[1]), Number(info[2])];

@@ -218,7 +218,17 @@ async function computeAnchorStatus(): Promise<AnchorStatus> {
       functionName: 'lastSeq',
       args: [dep.anchorer],
     })) as bigint;
-    const fromBlock = BigInt(Math.max(0, Number(dep.blockNumber) - 1));
+    // The deployment record can lack blockNumber (an early deploy wrote it
+    // without one); Number(undefined) is NaN and BigInt(NaN) throws, which
+    // used to collapse the whole status to nulls. Fall back to a bounded
+    // recent window — enough for hours of attestations, and honest about
+    // being a fallback rather than the deployment point.
+    const head = await client.getBlockNumber();
+    const fromBlock = dep.blockNumber
+      ? BigInt(Math.max(0, Number(dep.blockNumber) - 1))
+      : head > 4_000n
+        ? head - 4_000n
+        : 0n;
     const attestations = await readAttestations(client, dep.contract, dep.anchorer, fromBlock);
     if (lastSeq === 0n) {
       return { ...base, configured: true, contract: dep.contract, anchorer: dep.anchorer, attestations };

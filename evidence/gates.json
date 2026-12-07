@@ -45,32 +45,32 @@
   "differential": {
     "gate": "differential",
     "status": "PASS",
-    "detail": "decoder + evaluator + encoder: 37 combinational circuits match eval() on every vector the chain answered; 3 composed circuit(s) NOT swept — this evaluator does not resolve REF sub-circuits, including 801 seeded full-width random vectors; round-trips byte-exact",
-    "block": "0xe811cb271195fb70863ed5f98972019056fb4b2d697522b4991ba67d420ed863",
+    "detail": "decoder + evaluator + encoder: 39 combinational circuits match eval() on every vector the chain answered; 3 composed circuit(s) NOT swept — this evaluator does not resolve REF sub-circuits, including 907 seeded full-width random vectors; round-trips byte-exact",
+    "block": "0xee33f92ad8af485fed6717adda2f1d23dcbf11530b7ea17304d3f942131445d8",
     "counts": {
-      "circuitsPass": 37,
+      "circuitsPass": 39,
       "circuitsPartial": 0,
       "circuitsRtOnly": 7,
       "circuitsRefUnsupported": 3,
       "circuitsFail": 0,
-      "randomVectors": 801,
+      "randomVectors": 907,
       "unanswered": 0
     },
-    "ts": 1796664548462
+    "ts": 1796667167486
   },
   "chain-sweep": {
     "gate": "chain-sweep",
     "status": "PASS",
     "detail": "on-chain sweep machinery on mainnet: all 256 input vectors of OrderGuard #10 (8-in) evaluated by eval() at one pinned block, every answer equal to the local engine",
-    "block": "0x8a0d6d148b4cd28d849c75669e5ef5d58aea9feb6a96705ccbae4df373825888",
+    "block": "0x25e409e203d81a1d486baed2318ce9c161e661fb2fa9787e19f5b44d5c461140",
     "counts": {
       "circuitId": 10,
       "nIn": 8,
       "vectors": 256,
       "answered": 256,
       "attempts": 256,
-      "seconds": 7.9
+      "seconds": 9.3
     },
-    "ts": 1796664589255
+    "ts": 1796666107890
   }
 }

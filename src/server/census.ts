@@ -21,7 +21,8 @@ export async function scanProcessor(addr: `0x${string}`, cap = 200): Promise<{
   const nextId = Number(
     await client.readContract({ address: addr, abi: processorAbi, functionName: 'nextId' }),
   );
-  const total = Math.min(nextId - 1, cap);
+  // nextId is the LAST ASSIGNED id (circuit #49 exists while nextId reads 49)
+  const total = Math.min(nextId, cap);
 
   const upsert = db.prepare(
     `INSERT INTO circuits (processor, circuitId, nIn, nOut, nState, gateCount, netlistHex, netlistSha256, blockHash, verifiedAt)
@@ -70,5 +71,5 @@ export async function scanProcessor(addr: `0x${string}`, cap = 200): Promise<{
     scanned += results.filter(Boolean).length;
     errors += results.filter((r) => !r).length;
   }
-  return { scanned, errors, total: nextId - 1, blockHash: head.hash };
+  return { scanned, errors, total: nextId, blockHash: head.hash };
 }

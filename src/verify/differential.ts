@@ -61,7 +61,7 @@ const nextId = await client.readContract({
   abi: processorAbi,
   functionName: 'nextId',
 });
-const total = Number(nextId - 1n);
+const total = Number(nextId);
 console.log(`census: ${total} circuits on OrderGuard @ block ${head.number} (${head.hash})`);
 
 let pass = 0;
@@ -72,7 +72,11 @@ let refUnsupported = 0;
 let unansweredTotal = 0;
 let randomTotal = 0;
 
-for (let id = 1n; id <= nextId - 1n; id++) {
+// nextId is the LAST ASSIGNED id, not the next one to hand out: circuit #49
+// exists with 35f8dc52… (the taped-out main entry) while nextId reads 49.
+// The previous `id <= nextId - 1n` therefore skipped exactly one circuit —
+// the one that mattered most.
+for (let id = 1n; id <= nextId; id++) {
   try {
     const [info, netlistHex] = await Promise.all([
       client.readContract({
