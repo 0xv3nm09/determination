@@ -18,6 +18,9 @@
 
 Built for the OKX Challenge / TapeOut track. Read-only: the server never signs and never spends. `eval()` on a TapeOut processor is a free read, and that is the entire technical foundation.
 
+**Live now, on X Layer mainnet — circuit #49 (the main entry) and #48 (the published cut-offs alone):**
+**[Open the app ↗](https://determination.139-84-166-142.sslip.io)** · **[Verify it with no server ↗](https://0xv3nm09.github.io/determination/)** (GitHub Pages — talks to the RPC only) · [replay any decision yourself ↗](https://www.oklink.com/xlayer/address/0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355) (every `eval()` is a free read)
+
 ## What it does, in five points
 
 1. **Freezes a real government rule as hardware.** Pakistan's BISP Kafaalat household eligibility test — the rule behind cash transfers to about 9 million families — compiled to 46 pure NAND gates and **live on X Layer mainnet** (OrderGuard circuit #49; the published cut-offs alone are #48). → [docs/TAPEOUT.md](docs/TAPEOUT.md)
