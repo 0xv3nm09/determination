@@ -18,8 +18,14 @@
 
 Built for the OKX Challenge / TapeOut track. Read-only: the server never signs and never spends. `eval()` on a TapeOut processor is a free read, and that is the entire technical foundation.
 
-**Live now, on X Layer mainnet — circuit #49 (the main entry) and #48 (the published cut-offs alone):**
-**[Open the app ↗](https://determination.139-84-166-142.sslip.io)** · **[Verify it with no server ↗](https://0xv3nm09.github.io/determination/)** (GitHub Pages — talks to the RPC only) · [replay any decision yourself ↗](https://www.oklink.com/xlayer/address/0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355) (every `eval()` is a free read)
+**Live on X Layer mainnet (chain 196)** — [Open the app ↗](https://determination.139-84-166-142.sslip.io) · [Verify it with no server ↗](https://0xv3nm09.github.io/determination/) (GitHub Pages — talks to the RPC only) · [replay any decision yourself ↗](https://www.oklink.com/xlayer/address/0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355) (every `eval()` is a free read)
+
+| | |
+|---|---|
+| **Main entry** | **circuit #49** — `BISP-KAFAALAT-V2`, 46 NAND · 322 B — [tape-out tx ↗](https://www.oklink.com/xlayer/tx/0x6287a5654a54d8953c09f3d0d122f8e01cf33a6c806cc7c5e2990153fa813fa9) |
+| **Published cut-offs** | **circuit #48** — 37 NAND · 259 B — [tape-out tx ↗](https://www.oklink.com/xlayer/tx/0xeb72647e61c11d787222ac9a1d25760cf48d42aad7aec5aa852b4cd479fdaec3) |
+| **Processor** | OrderGuard [`0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355`](https://www.oklink.com/xlayer/address/0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355) |
+| **Ledger anchor** | [`0x99913085b21690948a318e332cd0a68dd762dae3`](https://www.oklink.com/xlayer/address/0x99913085b21690948a318e332cd0a68dd762dae3) — head anchored, six findings attested |
 
 ## What it does, in five points
 
