@@ -95,25 +95,37 @@ The size of that gap is a number, not a worry:
 | The main entry (cut-offs + the three exclusions) | **71** |
 | Decided by the three unsourced exclusions | **497 — 87.5% of everyone the published cut-offs admit** |
 
-Both versions are in the registry as compiled circuits, and the Drift page lists all 497 profiles. **Which one should be the registry's published rule is a decision for the project owner and has not been made.** Nothing should be taped out until it is. If the exclusions do come from a BISP document, the citation belongs in `src/description/bisp.ts`.
+Both versions are **live on X Layer mainnet** (circuits #49 and #48 above). The main entry is the registry's published rule and the cut-offs-only version runs beside it as the comparison — exactly what the registry publishes is exactly what is on chain. If the exclusions ever do surface in a BISP document, the citation belongs in `src/description/bisp.ts`.
 
----
+### Every version, in numbers
 
-### The finding, on one sheet
+All six registry versions are compiled circuits with frozen bytes; eligible counts are evaluated over the full 1,616-profile input space, never sampled. The two live ones are on chain; the four what-ifs stay compiled by choice — they exist to measure drift.
 
-<p align="center">
-  <img src="docs/media/determination-poster.png" width="100%" alt="Determination finding poster. The header bar carries the wordmark, the tagline “The rule is hardware”, a 6/6 gates-pass pill and an X Layer TapeOut Accelerate 2026 badge. The headline reads “Move the cut-off three points: 3 households.” over “The criteria not published: 497.” in amber. A full-width map of all 1,616 household profiles follows, one cell per profile. Section 01 lays out every version in the registry as six cards — the main entry V2 at 71 eligible, the published-cut-offs-only comparison at 568, and four what-ifs (C30 at 69, C35 at 74, NOPWD at 66, PWD40 at 74) — each with its cut-offs, NAND count, byte length and netlist SHA-256. Section 02 ranks what moves when the rule moves, as proportion bars: removing the three unsourced exclusions moves 497, removing the PWD relaxation 5, widening the standard cut-off 32 to 35 moves 3, widening the PWD cut-off 37 to 40 moves 3, and tightening 32 to 30 moves 2. An amber callout states that every cut-off anyone argues about moves between 2 and 5 households while the three criteria that were never published move 497, or 87.5% of everyone the published rule admits. Section 03 shows how each number is known, as six gate cards with their counts and the block hash each read at.">
-</p>
+| Rule | Cut-offs | Change | Gates | Bytes | Eligible |
+|---|---|---|---|---|---|
+| `BISP-KAFAALAT-V2` — **live, #49** | 32 / 37 | published cut-offs + three exclusions | 46 | 322 | **71** |
+| `…-CUTONLY` — **live, #48** | 32 / 37 | published cut-offs alone | 37 | 259 | **568** |
+| `…-C30` | 30 / 37 | standard cut-off tightened to 30 | 43 | 301 | 69 |
+| `…-C35` | 35 / 37 | standard cut-off widened to 35 | 40 | 280 | 74 |
+| `…-NOPWD` | 32 for all | PWD relaxation removed | 27 | 189 | 66 |
+| `…-PWD40` | 32 / 40 | PWD cut-off widened to 40 | 49 | 343 | 74 |
 
-<p align="center">
-  <img src="docs/media/determination-evidence-poster.png" width="100%" alt="Determination evidence poster. The header reads “Evidence, in full” with a 215/215 tests-pass pill over “Six gates. Two circuits. One chain. All of it on X Layer mainnet,” and a footer noting every figure is read from gates.json and circuit-live.json, nothing typed by hand. Section 01 tabulates the six gates with the block hash each pinned to: the differential — decoder, evaluator and encoder agree with eval() on every swept vector — circuitsPass 39, partial 0, rtOnly 7, over 49 circuits on OrderGuard, 3 composed circuits not swept and counted as such; the chain sweep of circuit 10, 256 vectors at one pinned block; the BISP compiler against the independent description, 1,616 agree, 0 disagree; description isolation, both directions. Section 02, “Taped out on mainnet”: both circuits — 46 NAND · 322 B and 37 NAND · 259 B — read back byte-identical and swept on chain, 1,616/1,616 agree, with their netlist SHA-256 and tape-out transactions. Section 03, “What this does not claim”: not an eligibility decision and not BISP’s system of record; not every version is live — two circuits are on mainnet, the four what-if versions stay compiled by choice; plus the unsourced-exclusion and unmodelled-relaxation disclosures.">
-</p>
+### What moves when the rule moves
 
-Both sheets are generated, never drawn by hand: `scripts/gen-posters.py` reads the registry out of
-`verifier/index.html`, the gate results out of `evidence/gates.json`, the test counts out of
-`evidence/tests.json` and the rehearsal artifacts out of `evidence/`, then evaluates the real
-netlist bytes to produce every count on them. The generator refuses to draw if its evaluator and
-the registry disagree on even one version's eligible count.
+| Change | Households that move, of 1,616 |
+|---|---|
+| Remove the three unsourced exclusions | **497** |
+| Remove the PWD relaxation | 5 |
+| Widen the standard cut-off 32 → 35 | 3 |
+| Widen the PWD cut-off 37 → 40 | 3 |
+| Tighten 32 → 30 | 2 |
+
+Every cut-off anyone argues about moves between 2 and 5 households. The three criteria that are not published move 497 — 87.5% of everyone the published cut-offs admit. The Drift page computes any of these exactly and lists every moved profile; the CSV export carries all of them.
+
+The generated poster sheets are built on demand by `scripts/gen-posters.py` (registry from
+`verifier/index.html`, gates from `evidence/gates.json`, tests from `evidence/tests.json` — the
+generator refuses to draw if its evaluator and the registry disagree on even one count) and are
+kept out of git to keep the repository light.
 
 ---
 
