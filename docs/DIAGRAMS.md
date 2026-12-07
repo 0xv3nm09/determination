@@ -46,7 +46,7 @@ flowchart LR
   B1 -->|"eth_call"| C1
   B1 -->|"eth_call implementation&#40;&#41;"| C4
   C2 --- C3
-  B7 -.->|"anchor root · not deployed"| C5
+  B7 -->|"anchor root · live on mainnet"| C5
   D1 -.-> B1
   A1 -.->|"anyone may repeat the same<br/>eth_call directly — no permission"| C2
 

@@ -1,5 +1,30 @@
 # TapeOut and X Layer — what this uses, and how it was verified
 
+## Live on X Layer mainnet
+
+Taped out on 7 December 2026. Both were read back byte-identical to the compiled netlist and then
+evaluated on chain against all 1,616 valid profiles, at a pinned block.
+
+| | Circuit | Rule | NAND | Bytes | netlist SHA-256 |
+|---|---|---|---|---|---|
+| Main entry | **#49** | `BISP-KAFAALAT-V2` | 46 | 322 | `35f8dc5234954d485c3ee19a523a85518f8128a9be5edaaad2e35097fd168380` |
+| Published cut-offs only | **#48** | `BISP-KAFAALAT-V2-CUTONLY` | 37 | 259 | `f4247f33db119815945397c139686e45164ad0607e1fcd3a37423e3410fd9c7d` |
+
+- Processor (OrderGuard): `0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355`
+- Ledger anchor: `0x99913085b21690948a318e332cd0a68dd762dae3`
+- Tape-out transactions: [`0x6287a5654a54d895…`](https://www.oklink.com/xlayer/tx/0x6287a5654a54d8953c09f3d0d122f8e01cf33a6c806cc7c5e2990153fa813fa9) · [`0xeb72647e61c11d78…`](https://www.oklink.com/xlayer/tx/0xeb72647e61c11d787222ac9a1d25760cf48d42aad7aec5aa852b4cd479fdaec3)
+- Read-back verified at blocks 77895797 and 77895145
+
+The other four versions in the registry stay `compiled`. They exist to measure drift against the
+main entry, and taping them out would buy nothing the frozen bytes and published SHA-256 do not
+already give.
+
+Because these circuits are live, the server now runs FR-02 (byte-compare the on-chain netlist
+against the compiled one) and FR-04 (corroborate a determination against on-chain `eval()`) on
+every determination, rather than reporting them as unavailable.
+
+---
+
 TapeOut tokenises the building blocks of digital logic: NAND gates and LATCHes are tokens, taping out
 burns them and mints a Circuit NFT whose stored bytes *are* the wiring, and a processor contract
 executes those bytes on request. This document records exactly what Determination touches.

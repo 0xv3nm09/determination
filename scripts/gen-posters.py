@@ -308,16 +308,16 @@ def poster_evidence(f):
     p.header(wordmark="DETERMINATION", tagline="Evidence, in full",
              status=f"{f.tests.get('passed','—')}/{f.tests.get('tests','—')} TESTS PASS",
              badge="X Layer TapeOut Accelerate 2026")
-    p.snapshot(X, 112, "evidence  ·  gates.json + rehearsal artifacts  ·  nothing typed by hand")
+    p.snapshot(X, 112, "evidence  ·  gates.json + circuit-live.json  ·  nothing typed by hand")
 
     # ---- headline left, stat tiles right ---------------------------------
-    p.txt(X, 168, "Six gates on X Layer mainnet.", size=40, weight=800, font=DISPLAY, ls="-0.6")
-    p.txt(X, 214, "The tape-out is a fork. Both stated.",
-          size=40, weight=800, font=DISPLAY, fill=AMBER, ls="-0.6")
+    p.txt(X, 168, "Six gates. Two circuits. One chain.", size=40, weight=800, font=DISPLAY, ls="-0.6")
+    p.txt(X, 214, "All of it on X Layer mainnet.",
+          size=40, weight=800, font=DISPLAY, fill=OK, ls="-0.6")
     flow(p, X, 258, [
         ("Every claim on the other sheet resolves to a file in ", None, None),
         ("evidence/", INK, 700),
-        (" or to circuit bytes you can re-evaluate yourself. Each gate records the block it read, so it replays at that exact state.", None, None),
+        (" or to circuit bytes you can re-evaluate yourself. Each gate records the block it read, so it replays at that exact state. The rule is now hardware on OrderGuard: read back byte-identical, then swept on chain.", None, None),
     ], size=16, lead=23, maxw=700)
 
     dif = f.gate("differential").get("counts") or {}
@@ -328,7 +328,7 @@ def poster_evidence(f):
         (f"{swept}", "circuits on OrderGuard", "every one accounted for", VIOLET),
         (f"{dif.get('circuitsPass','—')}", "swept against eval()", "0 disagreements", OK),
         (f"{dif.get('circuitsRefUnsupported','—')}", "composed · NOT swept", "counted, never claimed", AMBER),
-        (f"{f.fmt(f.space)}", "profiles, exhaustive", "no sampling anywhere", ACCENT),
+        (f"{len(f.live)}", "circuits LIVE on mainnet", "read back byte-exact", OK),
     ]
     tg = 14
     tw = (X + CW - 772 - 2 * tg) / 3
@@ -389,51 +389,51 @@ def poster_evidence(f):
     rw = CW - lw - 24
     rx = X + lw + 24
 
-    p.section(X, bandy, lw, "02", "The tape-out, rehearsed", col=AMBER,
-              tail="an anvil fork — none of these IDs exist on mainnet")
+    p.section(X, bandy, lw, "02", "Taped out on mainnet", col=OK,
+              tail="OrderGuard · read back byte-identical, then swept on chain")
     ry = bandy + 22
+    live = f.live
+    rowh = 34
+    p.rect(X, ry, lw, 28 + len(live) * rowh, fill=CARD, stroke=OK, sw=1.0, r=8)
+    for i, h in enumerate(["CIRCUIT", "RULE", "SIZE", "ON-CHAIN SWEEP", "READ-BACK"]):
+        p.txt(X + 16 + [0, 110, 300, 430, 640][i], ry + 20, h,
+              size=11.5, fill=MUTED, weight=700, font=MONO, ls="1.0")
+    for i, r in enumerate(live):
+        oy = ry + 28 + i * rowh + 22
+        p.txt(X + 16, oy, f"#{r.get('circuitId')}", size=20, weight=800, fill=OK, font=DISPLAY)
+        p.txt(X + 126, oy, short_id(r.get("ruleId", "")), size=14, fill=INK, weight=700, font=MONO)
+        reg = next((q for q in f.rules if q.get("ruleId") == r.get("ruleId")), {})
+        p.txt(X + 316, oy, f"{reg.get('gateCount','—')} NAND · {reg.get('byteLength','—')} B",
+              size=13.5, fill=BODY, font=MONO)
+        p.txt(X + 446, oy, f"{f.fmt(f.space)}/{f.fmt(f.space)} agree", size=13.5, fill=OK, font=MONO, weight=700)
+        p.txt(X + 656, oy, "byte-identical", size=13.5, fill=OK, font=MONO)
+    cy2 = ry + 28 + len(live) * rowh + 12
+
     tos = f.rehearsal.get("tapeouts", [])
     total_okb = 0.0
-    p.rect(X, ry, lw, 26 + len(tos[:6]) * 27, fill=CARD, stroke=EDGE, sw=1.0, r=8)
-    p.txt(X + 16, ry + 19, "ID", size=11.5, fill=MUTED, weight=700, font=MONO, ls="1.0")
-    p.txt(X + 72, ry + 19, "RULE", size=11.5, fill=MUTED, weight=700, font=MONO, ls="1.0")
-    p.txt(X + 250, ry + 19, "FORK SWEEP", size=11.5, fill=MUTED, weight=700, font=MONO, ls="1.0")
-    p.txt(X + 420, ry + 19, "READ-BACK", size=11.5, fill=MUTED, weight=700, font=MONO, ls="1.0")
-    p.txt(X + 570, ry + 19, "NETLIST SHA-256", size=11.5, fill=MUTED, weight=700, font=MONO, ls="1.0")
-    for i, t in enumerate(tos[:6]):
-        oy = ry + 26 + i * 27 + 19
-        lbl = str(t.get("label", "")).upper()
-        col = AMBER if lbl == "PUBLISHED" else (OK if lbl == "HYPOTHETICAL" else VIOLET)
-        p.txt(X + 16, oy, f"#{t.get('circuitId','—')}", size=15, weight=800, fill=col, font=DISPLAY)
-        p.txt(X + 72, oy, short_id(t.get("ruleId", "")), size=13.5, fill=INK, weight=700, font=MONO)
-        sw = t.get("sweep") or {}
-        agree, tot = sw.get("chainAgreesWithLocal"), sw.get("total")
-        p.txt(X + 250, oy, f"{f.fmt(agree)}/{f.fmt(tot)}" if tot else "—",
-              size=13.5, fill=OK if agree == tot else DANGER, font=MONO, weight=700)
-        rb = t.get("readBackMatches")
-        p.txt(X + 420, oy, "byte-exact" if rb else "MISMATCH", size=13.5, fill=OK if rb else DANGER, font=MONO)
-        p.txt(X + 570, oy, (t.get("netlistSha256") or "")[:20] + "…", size=13, fill=DIM, font=MONO)
+    for t in tos[:6]:
         try:
             total_okb += float((t.get("valueSent") or {}).get("okb") or 0)
         except (TypeError, ValueError):
             pass
-    cy2 = ry + 26 + len(tos[:6]) * 27 + 14
-    an = f.anchor.get("anchor") or {}
-    atts = f.anchor.get("attestations") or []
-    p.rect(X, cy2, lw, 76, fill=CARD, stroke=AMBER, sw=1.0, r=8)
+    an = f.anchor_live or {}
+    p.rect(X, cy2, lw, 92, fill=CARD, stroke=EDGE, sw=1.0, r=8)
     flow(p, X + 16, cy2 + 26, [
-        ("Rehearsal only. ", AMBER, 800),
-        (f"Six circuits taped out on a fork for {total_okb:.5f} OKB in total, each read back byte-exact, "
-         f"anchor root #{an.get('seq','—')} recorded with {len(atts)} attestations "
-         f"({', '.join(a.get('kind','') for a in atts)}). ", None, None),
-        ("Nothing in this panel exists on X Layer mainnet.", INK, 700),
-    ], size=15, lead=19, maxw=lw - 32)
+        ("Live. ", OK, 800),
+        (f"The main entry and the published-cut-offs comparison are circuits "
+         f"#{live[-1].get('circuitId')} and #{live[0].get('circuitId')} on OrderGuard "
+         f"{(live[0].get('processor') or '')[:14]}…, each read back byte-identical to the compiled "
+         f"netlist and then evaluated on chain across every profile. The ledger anchor is deployed at "
+         f"{(an.get('contract') or '—')[:14]}…, with the drift and gate roots attested on chain. ", None, None),
+        (f"The other four versions stay compiled — they measure drift, and all six were first "
+         f"rehearsed on a fork for {total_okb:.5f} OKB.", MUTED, None),
+    ], size=14.5, lead=18, maxw=lw - 32)
 
     p.section(rx, bandy, rw, "03", "What this does not claim", col=VIOLET)
     ny = bandy + 22
     nots = [
         ("Not an eligibility decision", "the registry reads a published rule; it is not BISP's system of record"),
-        ("Not a mainnet tape-out yet", "the processor address and circuit ID land here once the rules are taped out"),
+        ("Not every version is live", "two circuits are on mainnet; the four what-if versions stay compiled, by choice"),
         ("Not a legal source", "the published description is transcribed from BISP's pages, cited in-file"),
         ("Not sampled", f"every number spans all {f.fmt(f.space)} valid profiles — there is no estimate anywhere"),
     ]

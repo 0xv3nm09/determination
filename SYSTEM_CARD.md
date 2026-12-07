@@ -23,7 +23,7 @@ The registry's first family is Pakistan's Benazir Kafaalat household eligibility
 - **The PMT score itself.** BISP publishes the cut-offs applied to the score, and that the score is a proxy means test over survey data, but not the formula or the weights. This freezes the eligibility *test*, not the score computation.
 - **Three of the rule's criteria.** The main entry applies government-employee, spouse-of-government-employee and large-landholder exclusions that were not found in BISP's published pages. They are declared unsourced wherever the rule is shown, and their effect is measured: they decide 497 of the 568 profiles the published cut-offs admit.
 - **A published relaxation it does not model.** BISP relaxes the cut-off for transgender applicants whose survey is complete. The main entry has no pin for it.
-- **Circuits on mainnet, as of this writing.** Every version is compiled with frozen bytes and the whole publishing flow is rehearsed against the real contracts on a local fork. The Stack page reports `compiled`, not `live`, until a tape-out is actually executed.
+- **Circuits on mainnet, as of this writing.** The main entry (circuit #49) and the published-cut-offs comparison (circuit #48) are **live on OrderGuard**, each read back byte-identical and swept against all 1,616 vectors on chain. The four what-if versions remain `compiled` with frozen bytes: they exist to measure drift, not to be published. The Stack page reports each version's real state rather than a single claim for all of them.
 
 ## Data and failure behaviour
 
@@ -35,4 +35,4 @@ The registry's first family is Pakistan's Benazir Kafaalat household eligibility
 
 ## Known limitations
 
-Single-operator, no accounts or multi-tenancy. SQLite storage. The ledger's integrity is verified by full recompute, which is O(n); anchoring its root on chain is built and rehearsed but not deployed. Sequential circuits (LATCH) and REF composition are decodable but deliberately out of scope for local evaluation — the rules in this registry are pure Boolean. The netlist encoding is community-reverse-engineered, since TAP-02 is not merged upstream; we prove our reading of it against the chain rather than against a document.
+Single-operator, no accounts or multi-tenancy. SQLite storage. The ledger's integrity is verified by full recompute, which is O(n); its root is anchored on chain by the LedgerAnchor contract at `0x99913085b21690948a318e332cd0a68dd762dae3`. Sequential circuits (LATCH) and REF composition are decodable but deliberately out of scope for local evaluation — the rules in this registry are pure Boolean. The netlist encoding is community-reverse-engineered, since TAP-02 is not merged upstream; we prove our reading of it against the chain rather than against a document.

@@ -81,9 +81,9 @@ the registry disagree on even one version's eligible count.
 | A whole sweep pinned to one block, on the public RPC | **verified on mainnet**: all 256 input vectors of an existing 8-input circuit evaluated at one block hash, 256 of 256 equal to the local engine, in 8.1 s | chain-sweep |
 | Each version's circuit = its independently written reference | **verified locally**: 1,616 of 1,616 vectors, every version | bisp; `npm test` |
 | The description shares nothing with the compiler | **enforced** by an import-graph guard | description-isolation |
-| Tape-out: mint, tape out, read the bytes back, evaluate all 1,616 vectors on chain | **rehearsed on a local fork of mainnet**, all six versions, through the server's own code. Not on mainnet | `npm run tapeout:rehearse` |
+| Tape-out: mint, tape out, read the bytes back, evaluate all 1,616 vectors on chain | **done on X Layer mainnet.** The main entry is circuit **#49** and the published-cut-offs comparison is circuit **#48**, both on OrderGuard. Each was read back byte-identical to the compiled netlist and then evaluated on chain against all 1,616 vectors — 1,616/1,616 agreeing, 0 unanswered | `evidence/circuit-live.json` |
 | Live-circuit checks (FR-02 byte-compare, FR-04 corroboration, withholding) | **built and rehearsed on the fork**; `npm test` covers every path with the chain mocked | `test/verify-live.test.ts` |
-| Ledger anchor contract | **built, compiled, rehearsed on the fork** (6 of 6 checks incl. attempts to break it). Not deployed | `npm run anchor:rehearse` |
+| Ledger anchor contract | **deployed on X Layer mainnet** at `0x99913085b21690948a318e332cd0a68dd762dae3`, with the ledger head anchored and read back, plus on-chain attestations of the drift and gate roots | `evidence/anchor-live.json` |
 | Server, ledger, sweep, drift, census, eight-page web app | **running** | `npm start` |
 
 A rehearsal is strong evidence that a flow works. It is not a circuit on X Layer mainnet, and nothing in the app says otherwise.
@@ -268,9 +268,10 @@ web/            React + Vite + Tailwind — eight pages
   and a whole input space has been evaluated at a single pinned block. `eval()` being a free read is
   the project's entire technical foundation.
 - **Addresses provided** — mainnet addresses in [`docs/TAPEOUT.md`](docs/TAPEOUT.md). Circuit status is
-  reported honestly on `#stack`: every version is `compiled` with frozen bytes and a published
-  SHA-256, with the full publish flow rehearsed against the real contracts on a fork, until a tape-out
-  is actually executed.
+  on `#stack`. The two that matter are **live on X Layer mainnet**: the main entry is circuit
+  `#49` and the published-cut-offs comparison is circuit `#48`, both on
+  OrderGuard `0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355`. The remaining four what-if versions stay `compiled` with frozen bytes and a
+  published SHA-256 — they exist to measure drift, and nothing is gained by spending on them.
 - **Functional demo** — the repo run steps above; the app works offline with zero credentials and
   labels any unverified result rather than presenting it as verified.
 - **Open source + licence** — MIT at the repo root; third-party licences in

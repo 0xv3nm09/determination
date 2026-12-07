@@ -47,12 +47,26 @@ def anchor_rehearsal():
     return _read("evidence/anchor-rehearsal-run.json", {}) or {}
 
 
+def live_circuits():
+    """Circuits actually taped out on X Layer mainnet, by circuit id."""
+    rows = _read("evidence/circuit-live.json", []) or []
+    rows = rows if isinstance(rows, list) else [rows]
+    return sorted((r for r in rows if r.get("mode") == "mainnet"),
+                  key=lambda r: int(r.get("circuitId") or 0))
+
+
+def anchor_live():
+    return _read("evidence/anchor-live.json", {}) or {}
+
+
 class Facts:
     def __init__(self):
         self.rules = rules()
         self.gates = gates()
         self.rehearsal = rehearsal()
         self.anchor = anchor_rehearsal()
+        self.live = live_circuits()
+        self.anchor_live = anchor_live()
         self.tests = tests()
         self.main = next(r for r in self.rules if r["kind"] == "main")
         self.cutonly = next(r for r in self.rules if r["kind"] == "comparison")
