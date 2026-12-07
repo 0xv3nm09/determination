@@ -24,7 +24,7 @@ The failures are documentation too. Most of them became a gate, a guard or a lin
 | **GAP IN THE SOURCE** | We looked for it in the primary source and did not find it. |
 | **OBSERVED** | We hit this while building. Not independently confirmed. |
 | **REPORTED BY OTHERS** | Reported by other teams. We did not verify it ourselves. |
-| **NOT YET ON MAINNET** | Built and rehearsed, but not yet executed on mainnet. |
+| **LIVE ON MAINNET** | Executed on X Layer mainnet: taped out, read back byte-identical, and swept on chain. |
 
 ---
 

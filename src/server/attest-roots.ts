@@ -118,12 +118,18 @@ interface LogFetcher {
 }
 
 /**
- * Public RPCs commonly refuse a getLogs range wider than ~10k blocks. X Layer
- * produces a block every couple of seconds, so an unpaginated scan from the
- * deployment block starts failing within hours of deploying the anchor — and
- * the failure looks like "no attestations" rather than "range too wide".
+ * Public RPC limits, both met the hard way on X Layer mainnet:
+ * - getLogs refuses a range wider than ~100 blocks here (not the ~10k most
+ *   nodes allow), so an unpaginated scan starts failing within minutes of
+ *   deploying — and reads as "no attestations", never as "range too wide".
+ * - getLogs WITH a topics filter returns empty on this RPC even for logs
+ *   that an unfiltered call returns. anvil honours topics, which is why a
+ *   fork rehearsal could not catch either. So: scan unfiltered per 100-block
+ *   window and filter by kind and sender here, client-side. The contract
+ *   emits only Anchored and Attested, so unfiltered logs are exactly the
+ *   records this function decodes.
  */
-const WINDOW = 9_000n;
+const WINDOW = 90n;
 
 /**
  * Read Attested events for the anchorer from the chain. The event is the
@@ -137,24 +143,19 @@ export async function readAttestations(
 ): Promise<AttestationRecord[]> {
   const kinds: AttestKind[] = ['sweep.v1', 'drift.v1', 'gates.v1'];
   const kindHashes = kinds.map((k) => attestKind(k));
-  const topic0 = keccak256(toBytes('Attested(bytes32,bytes32,address,uint256)'));
-  // `Attested(bytes32 indexed kind, bytes32 root, address indexed by, uint256 at)`
-  // has TWO indexed parameters, so a log carries three topics: signature,
-  // kind, by. `by` is therefore topic2 — a filter that puts it at topic3
-  // matches nothing on a strict node. anvil is lenient about the extra
-  // position, which is exactly why a fork rehearsal could not catch this.
-  const topics = [topic0, null, `0x000000000000000000000000${anchorer.slice(2).toLowerCase()}`];
+  const byTopic = `0x000000000000000000000000${anchorer.slice(2).toLowerCase()}`;
   const logs: RawLog[] = [];
   const head = publicClient.getBlockNumber ? await publicClient.getBlockNumber() : null;
   if (head === null) {
-    logs.push(...((await publicClient.getLogs({ address: contract, fromBlock, toBlock: 'latest', topics })) as RawLog[]));
+    logs.push(...((await publicClient.getLogs({ address: contract, fromBlock, toBlock: 'latest' })) as RawLog[]));
   } else {
     for (let from = fromBlock; from <= head; from += WINDOW + 1n) {
       const to = from + WINDOW > head ? head : from + WINDOW;
-      logs.push(...((await publicClient.getLogs({ address: contract, fromBlock: from, toBlock: to, topics })) as RawLog[]));
+      logs.push(...((await publicClient.getLogs({ address: contract, fromBlock: from, toBlock: to })) as RawLog[]));
     }
   }
   return logs
+    .filter((log) => log.topics[0] === attestTopic0() && log.topics[2]?.toLowerCase() === byTopic)
     .map((log) => {
       const data = log.data.slice(2);
       const root = `0x${data.slice(0, 64)}` as `0x${string}`;
@@ -166,7 +167,7 @@ export async function readAttestations(
         kind,
         kindHash,
         root,
-        by: log.topics[2] ? (`0x${log.topics[2].slice(26)}` as `0x${string}`) : anchorer,
+        by: (`0x${log.topics[2]!.slice(26)}` as `0x${string}`),
         tx: (log.transactionHash ?? '0x') as `0x${string}`,
         blockNumber: block.toString(),
         at: at * 1000,
@@ -174,5 +175,10 @@ export async function readAttestations(
     })
     .filter((r) => kindHashes.includes(r.kindHash))
     .sort((a, b) => Number(BigInt(a.blockNumber) - BigInt(b.blockNumber)));
+}
+
+/** keccak256 of the Attested event signature — one fact, one definition. */
+export function attestTopic0(): `0x${string}` {
+  return keccak256(toBytes('Attested(bytes32,bytes32,address,uint256)'));
 }
 

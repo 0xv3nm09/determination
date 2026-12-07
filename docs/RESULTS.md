@@ -22,7 +22,6 @@ prefer it.
 | **GAP IN THE SOURCE** | We looked for it in the primary source and did not find it. |
 | **OBSERVED** | We hit this while building. Not independently confirmed. |
 | **REPORTED BY OTHERS** | Reported by other teams. We did not verify it ourselves. |
-| **NOT YET ON MAINNET** | Built and rehearsed, but not yet executed on mainnet. |
 
 ---
 
@@ -126,11 +125,11 @@ prefer it.
 
 ## F-8 — A rule's old versions stay runnable forever, which is what makes drift measurable
 
-**NOT YET ON MAINNET**  ·  Medium
+**LIVE ON MAINNET**  ·  Closed
 
 **The finding.** A cut-off is a budget decision, not a constant: BISP states the Board sets it according to available fiscal space. A taped-out circuit never disappears, so each version of a rule stays runnable by anyone, free, indefinitely – and the set of households that move between two versions can be computed exactly.
 
-**Evidence.** Six versions compile to frozen netlists with pinned byte counts and hashes. The whole publishing flow – mint, tape out, read the bytes back, evaluate every one of the 1,616 vectors on chain – has been rehearsed end to end against the real contracts on a local fork of mainnet, for all six. It has not been run on mainnet.
+**Evidence.** Six versions compile to frozen netlists with pinned byte counts and hashes. Two of them are now live TapeOut circuits on X Layer mainnet – OrderGuard #48 (the published cut-offs alone) and #49 (the main entry) – taped out on 2026-12-07, with the netlist bytes read back and byte-compared (FR-02) before any determination was issued. All 1,616 valid vectors of the main entry were evaluated by the chain's own eval() at one pinned block and agreed with the local engine and the independent description on every profile (sweep 3-of-3 legs, 1,616/1,616).
 
 **Why it matters.** This is the capability the architecture is for, and the one thing on this list still waiting on a funded wallet rather than on work.
 
