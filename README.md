@@ -18,6 +18,16 @@
 
 Built for the OKX Challenge / TapeOut track. Read-only: the server never signs and never spends. `eval()` on a TapeOut processor is a free read, and that is the entire technical foundation.
 
+## What it does, in five points
+
+1. **Freezes a real government rule as hardware.** Pakistan's BISP Kafaalat household eligibility test — the rule behind cash transfers to about 9 million families — compiled to 46 pure NAND gates and **live on X Layer mainnet** (OrderGuard circuit #49; the published cut-offs alone are #48). → [docs/TAPEOUT.md](docs/TAPEOUT.md)
+2. **Anyone can recompute any decision, free, forever.** `eval()` on a TapeOut processor is a read — no wallet, no gas, no trust in this server. The [standalone verifier](https://0xv3nm09.github.io/determination/) replays the rule in your browser and calls the chain directly; every receipt prints the exact replay commands. → [docs/DEPLOY.md](docs/DEPLOY.md)
+3. **The headline finding, measured exactly.** The published cut-offs admit 568 of the 1,616 possible household profiles; the rule as implemented admits 71 — **497 households, 87.5% of everyone the published rule lets in, are decided by three criteria that appear nowhere in BISP's publication.** Not an estimate: every affected profile is listed. → [docs/RESULTS.md](docs/RESULTS.md) · the Drift page
+4. **Verification is exhaustive and three-way.** All 1,616 profiles are checked against the compiled netlist, against an independently written reading of the publication (enforced by an import-graph guard), and against X Layer's own `eval()` — zero disagreements, with the whole sweep pinned to one block. Six gates, each recording the block it read. → [docs/EVIDENCE.md](docs/EVIDENCE.md)
+5. **Every decision stays accountable, and the limits stay visible.** Receipts are pinned by block hash and written to a hash-chained ledger whose head is anchored on chain (contract + six attested findings); the unsourced exclusions are declared on every screen, and what the project does not claim is written down as plainly as what it does. → [SYSTEM_CARD.md](SYSTEM_CARD.md)
+
+**Where to go deeper** — judges' 60-second route and the claim-to-evidence map: [docs/JUDGING.md](docs/JUDGING.md) · all findings and their status: [docs/RESULTS.md](docs/RESULTS.md) · how to run it: [docs/DEPLOY.md](docs/DEPLOY.md) · architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · diagrams: [docs/DIAGRAMS.md](docs/DIAGRAMS.md)
+
 ---
 
 ## What it looks like
