@@ -6,7 +6,7 @@ What the system decides, what it can never do, and how that is enforced. Written
 
 Determination freezes a published eligibility rule as hardware. A rule is compiled to a NAND netlist, taped out as a TapeOut circuit on X Layer, and every decision made under it is pinned to a block hash and appended to a hash-chained ledger. Because `eval()` on a TapeOut processor is a free read, anyone can re-run any decision from any X Layer node, with no wallet and no gas.
 
-The registry's first family is Pakistan's Benazir Kafaalat household eligibility test, which governs cash transfers to around 9 million families.
+The registry's first family is BISP Kafaalat household eligibility test, which governs cash transfers to around 9 million families.
 
 ## Hard boundaries (enforced by code, not by prompt)
 

@@ -100,7 +100,7 @@ def finding(f):
     y = top + hh + 22
 
     c.rect(X, y, COL, 46, fill=SURFACE, stroke=EDGE, r=10)
-    c.text(X + 18, y + 29, "The claim is not that the rule is wrong. It is that the part nobody published decides seven eighths of it — and until now nobody outside the office could measure that.",
+    c.text(X + 18, y + 29, "The claim is not that the rule is wrong. It is that the part that is not published decides seven eighths of it — and until now nobody outside the office could measure that.",
            size=13, fill=INK, weight=500)
     y += 46
     c.at(y)

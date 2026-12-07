@@ -45,7 +45,7 @@ prefer it.
 
 **The finding.** The two cut-offs are BISP's, verbatim. The three exclusions are not, as far as three primary sources go. We say so on every page that shows the rule rather than implying the whole rule is published.
 
-**Evidence.** Read directly on 26 November 2026: the Benazir Kafaalat programme page, the National Socio-Economic Registry page, and the Kifaalat guide of 2022. The cut-offs appear verbatim – 32, approved at the Board's 52nd meeting on 23 September 2021, and 37 for a family with a differently abled person. The exclusions do not appear. What does appear is a profiling step whose contents are not published, and exclusion filters described only as examples, such as vehicle ownership and frequent air travel.
+**Evidence.** Read directly on 26 November 2026: the Kafaalat programme page, the National Socio-Economic Registry page, and the Kifaalat guide of 2022. The cut-offs appear verbatim – 32, approved at the Board's 52nd meeting on 23 September 2021, and 37 for a family with a differently abled person. The exclusions do not appear. What does appear is a profiling step whose contents are not published, and exclusion filters described only as examples, such as vehicle ownership and frequent air travel.
 
 **Why it matters.** The exclusions may well be real policy. The point is narrower and checkable: they are not published, so nobody outside BISP can verify a decision that turns on them.
 

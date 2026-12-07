@@ -79,7 +79,7 @@ def banner(f):
     p.txt(X, 156, "The exclusions are not.", size=45, weight=800, font=DISPLAY, fill=AMBER, ls="-0.5")
 
     flow(p, X, 204, [
-        ("Pakistan's Benazir Kafaalat pays about 9 million families. Whether a household qualifies is ", None, None),
+        ("BISP Kafaalat pays about 9 million families. Whether a household qualifies is ", None, None),
         ("46 NAND gates over 11 bits", INK, 700),
         (" — compiled to hardware on X Layer, so the rule can be ", None, None),
         ("re-run by anyone, free, forever.", INK, 700),
@@ -171,7 +171,7 @@ def poster_finding(f):
     p.snapshot(X, 112, "snapshot · the registry + evidence/gates.json · computed from the circuit bytes")
 
     p.txt(X, 166, "Move the cut-off three points: 3 households.", size=42, weight=800, font=DISPLAY, ls="-0.6")
-    p.txt(X, 215, f"The criteria nobody published: {f.decided_by_unsourced}.", size=42, weight=800, font=DISPLAY, fill=AMBER, ls="-0.6")
+    p.txt(X, 215, f"The criteria not published: {f.decided_by_unsourced}.", size=42, weight=800, font=DISPLAY, fill=AMBER, ls="-0.6")
 
     flow(p, X, 258, [
         ("BISP publishes two PMT cut-offs and nothing else. The rule as implemented also applies three exclusions — government employee, spouse of one, large landholder — that are ", None, None),

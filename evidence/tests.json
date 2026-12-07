@@ -1,10 +1,10 @@
 {
-  "ranAt": 1796667194048,
+  "ranAt": 1796670459746,
   "files": 22,
   "suites": 70,
   "tests": 215,
   "passed": 215,
   "failed": 0,
-  "durationMs": 3327,
+  "durationMs": 5204,
   "note": "written by `npm run test:evidence`; the UI and the posters render these, never a number typed by hand. `files` is the number of test files on disk; `suites` is vitest’s numTotalTestSuites, which counts each describe block as well as each file."
 }

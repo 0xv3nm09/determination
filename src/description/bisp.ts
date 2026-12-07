@@ -17,7 +17,7 @@
  * ── Source ────────────────────────────────────────────────────────────────
  * Read directly from BISP on 2026-11-26.
  *
- * bisp.gov.pk — Benazir Kafaalat programme page
+ * bisp.gov.pk — Kafaalat programme page
  *   bisp.gov.pk/Detail/YTgzNjkxM2YtN2ViMC00MjA5LWI0MDMtNzM4ZWJmMGVlNzc5
  *   "The welfare status of a household is determined on a scale between
  *    0-100 of the PMT."
@@ -84,7 +84,7 @@ export const SOURCING = {
 } as const;
 
 export const PUBLISHED_CITATION =
-  'BISP Benazir Kafaalat, bisp.gov.pk (read 2026-11-26): "The current PMT cut-off score of 32 was approved by the BISP Board in its 52nd meeting held on 23rd September, 2021." … "for families with a differently abled person, the PMT cut-off score is set at 37 for eligibility."';
+  'BISP Kafaalat, bisp.gov.pk (read 2026-11-26): "The current PMT cut-off score of 32 was approved by the BISP Board in its 52nd meeting held on 23rd September, 2021." … "for families with a differently abled person, the PMT cut-off score is set at 37 for eligibility."';
 
 /** Said plainly wherever the rule is shown. */
 export const SOURCING_CAVEAT =

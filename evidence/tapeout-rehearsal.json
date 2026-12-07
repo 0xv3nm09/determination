@@ -283,7 +283,7 @@
       "ruleId": "BISP-KAFAALAT-V2",
       "label": "PUBLISHED",
       "title": "BISP Kafaalat — the published cut-offs (32; 37 with a differently abled member) plus three exclusions from the build guide",
-      "citation": "BISP Benazir Kafaalat, bisp.gov.pk (read 2026-11-26): \"The current PMT cut-off score of 32 was approved by the BISP Board in its 52nd meeting held on 23rd September, 2021.\" … \"for families with a differently abled person, the PMT cut-off score is set at 37 for eligibility.\"",
+      "citation": "BISP Kafaalat, bisp.gov.pk (read 2026-11-26): \"The current PMT cut-off score of 32 was approved by the BISP Board in its 52nd meeting held on 23rd September, 2021.\" … \"for families with a differently abled person, the PMT cut-off score is set at 37 for eligibility.\"",
       "thresholds": {
         "standard": 32,
         "pwd": 37

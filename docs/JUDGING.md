@@ -26,7 +26,7 @@ published pages**.
 
 Both versions are compiled circuits in the registry. The Drift page lists all 497
 profiles individually and exports them as CSV. That is the whole argument: not
-that the rule is wrong, but that the part nobody published decides seven
+that the rule is wrong, but that the part that is not published decides seven
 eighths of it, and until now nobody could measure that.
 
 ---

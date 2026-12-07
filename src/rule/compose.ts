@@ -2,7 +2,7 @@
  * REF composition — the main entry built ON TOP OF the published rule.
  *
  * The registry's central finding is that the implemented rule is the
- * published rule (the two cut-offs) plus three criteria nobody published.
+ * published rule (the two cut-offs) plus three criteria that are not published.
  * With TapeOut's REF opcode that is not just a claim the server computes:
  * the composed circuit literally CONTAINS the published rule as a named
  * sub-circuit, and bolts the three exclusions on top of it, in the netlist

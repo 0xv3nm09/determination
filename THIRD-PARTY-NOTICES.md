@@ -31,7 +31,7 @@ licence. No third-party trademark is presented as ours.
 |---|---|
 | TapeOut protocol | Third-party, upgradeable and not independently audited. Read-only in normal operation. Trademarks belong to their owners |
 | X Layer / OKX | Public RPC endpoints, read-only. Trademarks belong to their owners |
-| BISP (Benazir Income Support Programme) | Published pages are quoted with attribution and linked. No affiliation with or endorsement by BISP is claimed or implied |
+| BISP | Published pages are quoted with attribution and linked. No affiliation with or endorsement by BISP is claimed or implied |
 | [anvil](https://github.com/foundry-rs/foundry) (Foundry) | MIT/Apache-2.0 — local fork rehearsals only, never a dependency of the server |
 
 Run `npm ls --omit=dev` for the exact resolved tree of the shipping dependencies.
