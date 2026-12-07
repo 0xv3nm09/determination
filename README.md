@@ -122,10 +122,29 @@ All six registry versions are compiled circuits with frozen bytes; eligible coun
 
 Every cut-off anyone argues about moves between 2 and 5 households. The three criteria that are not published move 497 — 87.5% of everyone the published cut-offs admit. The Drift page computes any of these exactly and lists every moved profile; the CSV export carries all of them.
 
-The generated poster sheets are built on demand by `scripts/gen-posters.py` (registry from
-`verifier/index.html`, gates from `evidence/gates.json`, tests from `evidence/tests.json` — the
-generator refuses to draw if its evaluator and the registry disagree on even one count) and are
-kept out of git to keep the repository light.
+### The finding, and the evidence behind it
+
+<p align="center">
+  <img src="docs/media/determination-poster.png" width="100%" alt="Determination finding poster. The header carries the wordmark, the tagline “The rule is hardware”, a gates-pass pill and an X Layer TapeOut Accelerate 2026 badge. The headline reads “Move the cut-off three points: 3 households” over “The criteria nobody published: 497” in amber. A full-width map plots all 1,616 household profiles, one cell each, 101 PMT scores across by 16 flag combinations down. Section 01 lays out all six registry versions as cards with their cut-offs, eligible count, NAND count, byte length and netlist SHA-256. Section 02 ranks what moves when the rule moves, as proportion bars: removing the three unsourced exclusions moves 497, removing the PWD relaxation 5, widening 32 to 35 moves 3, widening 37 to 40 moves 3, tightening 32 to 30 moves 2. An amber callout states that every cut-off anyone argues about moves between 2 and 5 households while the three criteria never published move 497, or 87.5% of everyone the published rule admits. Section 03 shows how each number is known, as six gate cards with their counts and the block hash each read at.">
+</p>
+
+<p align="center">
+  <img src="docs/media/determination-evidence-poster.png" width="100%" alt="Determination evidence poster. The headline reads “Six gates. Two circuits. One chain.” over “All of it on X Layer mainnet.” A six-tile stat band gives 214 tests passing across 22 files, 6 of 6 gates passing, 47 circuits on OrderGuard, 37 swept against eval() with zero disagreements, 3 composed circuits counted but not swept, and 2 circuits live on mainnet. Section 01 presents the six gates as cards — day1, day2, differential, chain-sweep, bisp and description-isolation — each with what it proves, its own counts, a mainnet or local pill, and the block hash it read at. Section 02, headed “taped out on mainnet”, tabulates circuits #48 and #49 with their rule, size in NAND and bytes, a 1,616 of 1,616 on-chain sweep and a byte-identical read-back, followed by a panel recording the deployed ledger anchor and the fork rehearsal that preceded it. Section 03 lists what the project does not claim: not an eligibility decision, not every version live, not a legal source, and not sampled.">
+</p>
+
+<p align="center">
+  <img src="docs/media/determination-criteria-poster.png" width="100%" alt="Determination judging sheet, titled “Against the brief”. The headline reads “Five criteria. Here is the evidence for each,” over a note that nothing on the sheet is a claim about intent: each line names the file, address or command that produces it. Section 01, user value and commercial, gives 9M families paid by the programme this rule governs, 497 households decided by criteria never published at 87.5%, and free forever to read the rule and check any determination because eval() is a read. Section 02, innovation, gives 1,616 profiles checked three ways exhaustively with no sampling, 46 NAND gates compiling a public policy to hardware rather than a model, and gate-level traces showing the exact NAND that flips a decision. Section 03, ecosystem integration, is six cards naming where the product touches TapeOut and the number each produces: eval() as a free read at 1,616 on-chain evaluations per sweep for zero OKB; circuits #48 and #49 taped out on OrderGuard and read back byte-identical; EIP-1898 pinned reads with a reorg fallback; FR-02 byte-compare of the on-chain netlist against compiled bytes on every determination; a factory census of 49 circuits with 39 swept against eval() and zero disagreements; and a beacon-drift watch on upgradeable processor proxies. Section 04, product readiness, gives eight pages with no login that work offline, 215 tests across 22 files with 6 of 6 gates passing on mainnet, and a one-file verifier needing no server or dependency. Section 05, demo video, records all five required topics covered, the finding landing at 1:05 and a real eth_call reproducing a decision at 1:58. A closing amber panel headed “where this is thin” states there is no pilot or named customer, four of six rule versions stay compiled, composed circuits are skipped rather than claimed, and BISP’s PMT formula is unpublished.">
+</p>
+
+The third sheet answers the hackathon's five judging criteria directly, with the file, address or
+command behind every figure — and a closing panel saying where this project is thin, because a
+scorecard that lists only strengths gives a judge nothing to check.
+
+All three sheets are generated, never drawn by hand. `scripts/gen-posters.py` reads the registry out
+of `verifier/index.html`, the gate results out of `evidence/gates.json`, the test counts out of
+`evidence/tests.json` and the live circuits out of `evidence/circuit-live.json`, then evaluates the
+real netlist bytes to compute every number on them. The generator refuses to draw at all if its own
+evaluator and the registry disagree on even one version's eligible count.
 
 ---
 

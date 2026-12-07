@@ -20,8 +20,3 @@ web/tsconfig.tsbuildinfo
 .vitest/
 __pycache__/
 
-# poster sheets are generated on demand, kept out of git (repo weight)
-docs/media/determination-poster.png
-docs/media/determination-poster.svg
-docs/media/determination-evidence-poster.png
-docs/media/determination-evidence-poster.svg

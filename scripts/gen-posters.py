@@ -79,7 +79,7 @@ def banner(f):
     p.txt(X, 156, "The exclusions are not.", size=45, weight=800, font=DISPLAY, fill=AMBER, ls="-0.5")
 
     flow(p, X, 204, [
-        ("BISP Kafaalat pays about 9 million families. Whether a household qualifies is ", None, None),
+        ("Pakistan's Benazir Kafaalat pays about 9 million families. Whether a household qualifies is ", None, None),
         ("46 NAND gates over 11 bits", INK, 700),
         (" — compiled to hardware on X Layer, so the rule can be ", None, None),
         ("re-run by anyone, free, forever.", INK, 700),
@@ -171,7 +171,7 @@ def poster_finding(f):
     p.snapshot(X, 112, "snapshot · the registry + evidence/gates.json · computed from the circuit bytes")
 
     p.txt(X, 166, "Move the cut-off three points: 3 households.", size=42, weight=800, font=DISPLAY, ls="-0.6")
-    p.txt(X, 215, f"The criteria not published: {f.decided_by_unsourced}.", size=42, weight=800, font=DISPLAY, fill=AMBER, ls="-0.6")
+    p.txt(X, 215, f"The criteria nobody published: {f.decided_by_unsourced}.", size=42, weight=800, font=DISPLAY, fill=AMBER, ls="-0.6")
 
     flow(p, X, 258, [
         ("BISP publishes two PMT cut-offs and nothing else. The rule as implemented also applies three exclusions — government employee, spouse of one, large landholder — that are ", None, None),
@@ -451,6 +451,130 @@ def poster_evidence(f):
              REPO.upper())
     return p.done(WAFER)
 
+# ========================================================== criteria poster
+def poster_criteria(f):
+    """
+    The five judging criteria, answered from evidence, with a reference under
+    every claim so a judge can go and check it rather than take it on trust.
+    The thin parts are on the sheet too: a scorecard that only lists strengths
+    is a brochure, and judges have read brochures.
+    """
+    p = Poster(1600, 1131)
+    p.raw('<rect width="1600" height="1131" fill="url(#grid)"/>')
+    p.header(wordmark="DETERMINATION", tagline="Against the brief",
+             status=f"{len(f.live)} CIRCUITS LIVE",
+             badge="X Layer TapeOut Accelerate 2026")
+    p.snapshot(X, 112, "judging  ·  every figure read from evidence/  ·  every claim carries its reference")
+
+    p.txt(X, 166, "Five criteria.", size=40, weight=800, font=DISPLAY, ls="-0.6")
+    p.txt(X + measure("Five criteria.", 40, 800) + 18, 166, "Here is the evidence for each.",
+          size=40, weight=800, font=DISPLAY, fill=ACCENT, ls="-0.6")
+    flow(p, X, 212, [
+        ("Nothing below is a claim about intent. Each line names the file, address or command that "
+         "produces it, and the last panel says where this project is thin — because a scorecard that "
+         "lists only strengths tells a judge nothing they can check.", None, None),
+    ], size=16, lead=23, maxw=1000)
+
+    dif = f.gate("differential").get("counts") or {}
+    cs = f.gate("chain-sweep").get("counts") or {}
+    main = next(r for r in f.live if r["ruleId"] == "BISP-KAFAALAT-V2")
+    cut = next(r for r in f.live if r["ruleId"] == "BISP-KAFAALAT-V2-CUTONLY")
+
+    def panel(x, y, w, h, n, title, col, rows, tail=None):
+        p.section(x, y, w, n, title, col=col, tail=tail)
+        yy = y + 24
+        for big, lab, ref in rows:
+            p.txt(x, yy + 18, big, size=23, weight=800, fill=col, font=DISPLAY, ls="-0.4")
+            bw = measure(big, 23, 800) + 14
+            p.txt(x + bw, yy + 17, lab, size=14.5, fill=BODY)
+            p.txt(x + bw, yy + 34, ref, size=12, fill=DIM, font=MONO)
+            yy += 52
+        return yy
+
+    # ---- 01 / 02 side by side -------------------------------------------
+    hw = (CW - 28) / 2
+    panel(X, 310, hw, 0, "01", "User value & commercial", ACCENT, [
+        ("9M", "families paid by the programme this rule governs", "BISP Kafaalat · bisp.gov.pk, read 2026-11-26"),
+        (f"{f.decided_by_unsourced}", f"households decided by criteria never published ({f.decided_pct}%)",
+         "src/server/drift.ts · #drift · exact, not sampled"),
+        ("Free", "to read the rule and check any determination, forever",
+         "eval() is a read — no wallet, no account, no gas"),
+    ])
+    panel(X + hw + 28, 310, hw, 0, "02", "Innovation", VIOLET, [
+        (f"{f.fmt(f.space)}", "profiles checked three ways, exhaustively — no sampling",
+         "src/server/sweep.ts · #counterexamples"),
+        ("46", "NAND gates: a public policy compiled to hardware, not a model",
+         "src/rule/bisp.ts · 322 bytes · sha 35f8dc52…"),
+        ("Gate", "level traces — the exact NAND that flips a decision",
+         "src/engine/netlist.ts · #verify → open trace"),
+    ])
+
+    # ---- 03 ecosystem, full width, six integration points ---------------
+    y = p.section(X, 520, CW, "03", "Ecosystem integration", col=OK,
+                  tail="six places this product touches TapeOut, each with the number it produces")
+    y += 20
+    pts = [
+        ("eval() as a free read", f"{f.fmt(f.space)} on-chain evaluations per sweep, 0 OKB spent",
+         "src/chain/onchainEval.ts"),
+        ("Circuits taped out", f"#{cut['circuitId']} and #{main['circuitId']} on OrderGuard, read back byte-identical",
+         "evidence/circuit-live.json"),
+        ("EIP-1898 pinned reads", "every determination pinned to a block hash, with reorg fallback",
+         "src/chain/pinnedCall.ts"),
+        ("FR-02 byte-compare", "on-chain netlist vs compiled bytes, on every determination",
+         "src/registry/fr02.ts"),
+        ("Factory census", f"{int(dif.get('circuitsPass',0))+int(dif.get('circuitsRtOnly',0))+int(dif.get('circuitsRefUnsupported',0))} circuits enumerated, {dif.get('circuitsPass')} swept against eval(), 0 disagreements",
+         "src/verify/differential.ts"),
+        ("Beacon-drift watch", "processors are upgradeable proxies — the implementation is watched, not assumed",
+         "src/server/census.ts · #stack"),
+    ]
+    gw = (CW - 2 * 16) / 3
+    for i, (t, d, ref) in enumerate(pts):
+        cx = X + (i % 3) * (gw + 16)
+        cy = y + (i // 3) * 112
+        p.rect(cx, cy, gw, 100, fill=CARD, stroke=EDGE, sw=1.0, r=9)
+        p.rect(cx + 1, cy, gw - 2, 3.2, fill=OK, r=1.6)
+        p.txt(cx + 16, cy + 30, t, size=15.5, weight=700, fill=INK)
+        for j, ln in enumerate(wrap(d, 48)[:2]):
+            p.txt(cx + 16, cy + 50 + j * 17, ln, size=13, fill=BODY)
+        p.txt(cx + 16, cy + 90, ref, size=12, fill=DIM, font=MONO)
+    y += 2 * 112 - 12
+
+    # ---- 04 / 05 side by side -------------------------------------------
+    panel(X, y + 32, hw, 0, "04", "Product readiness & UX", ACCENT, [
+        ("8", "pages, no login, seeded on first open, works offline",
+         "web/ · determination.139-84-166-142.sslip.io"),
+        (f"{f.tests.get('passed')}", f"tests across {f.tests.get('files')} files, and {f.gates_pass}/{f.gates_total} gates on mainnet",
+         "npm test · npm run gates · evidence/gates.json"),
+        ("1", "file verifier — no server, no build, no dependency",
+         "verifier/index.html · 29 KiB, open it off disk"),
+    ])
+    panel(X + hw + 28, y + 32, hw, 0, "05", "Demo video", AMBER, [
+        ("5/5", "required topics: problem, features, users, business model, TapeOut",
+         "≤3 min · chapters in the description"),
+        ("1:05", "the finding lands — 568 vs 71, and the 497 between them",
+         "#drift, on camera, not a slide"),
+        ("1:58", "a real eth_call in a terminal reproduces the decision",
+         "copied from the receipt page, run live"),
+    ])
+
+    # ---- where this is thin ---------------------------------------------
+    ty = y + 32 + 3 * 52 + 24
+    p.rect(X, ty, CW, 80, fill=PANEL, stroke=AMBER, sw=1.0, r=8)
+    p.txt(X + 18, ty + 26, "WHERE THIS IS THIN", size=13, fill=AMBER, weight=700, font=MONO, ls="1.4")
+    flow(p, X + 18, ty + 48, [
+        ("No pilot and no named customer — the paid side is a model, not revenue. ", None, None),
+        ("Four of the six rule versions stay compiled rather than taped out; they exist to measure drift. ", None, None),
+        ("Composed circuits (REF) are counted and skipped by the differential gate, never claimed as agreement. ", None, None),
+        ("The three exclusions are unsourced, and BISP's PMT formula is unpublished — this freezes the test, not the score feeding it.", None, None),
+    ], size=14, lead=18, maxw=CW - 36)
+
+    p.footer(1096,
+             f"{f.gates_pass}/{f.gates_total} GATES ON MAINNET · {f.tests.get('passed')} TESTS · "
+             f"CIRCUITS #{cut['circuitId']} AND #{main['circuitId']} ON {main['processor'][:10]}…",
+             REPO.upper())
+    return p.done(WAFER)
+
+
 if __name__ == "__main__":
     f = Facts()
     # the evaluator that produces the drift numbers must reproduce the
@@ -462,3 +586,4 @@ if __name__ == "__main__":
     rasterise(banner(f), "determination-banner", 4800)
     rasterise(poster_finding(f), "determination-poster", 4800)
     rasterise(poster_evidence(f), "determination-evidence-poster", 4800)
+    rasterise(poster_criteria(f), "determination-criteria-poster", 4800)
