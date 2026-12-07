@@ -367,6 +367,9 @@ export function Home({ health, go }: { health: Health | null; go: (p: Page, ...r
             body="When the cut-off moves, see exactly which households cross the line — not an estimate, an exhaustive count — and every past version stays runnable on chain for free. After a rule is frozen, any change is a new netlist with a new hash."
           />
         </div>
+        <p className="mt-4 rounded-lg border border-edge bg-raised px-4 py-3 text-[12px] leading-relaxed text-muted">
+          <b className="text-ink">Who pays and why.</b> The public side — reading the rule, checking a decision, the standalone verifier — is free forever; that is what makes the registry credible, and it is the funnel. The paying side is the institution issuing the determinations: a per-determination or per-seat fee for issuing against a frozen rule, for the audit trail that proves which rule applied on the day, and for the evidence pack when a decision is appealed. They keep paying because appeals do not stop — and being unable to prove which rule applied to a decision made eighteen months ago costs far more than recording it ever did. On the roadmap, not built: paid pre-deployment rule stress-testing — sweeping a rule's whole input space for cases that contradict its own published description before it ships.
+        </p>
       </section>
 
       {/* honest status */}

@@ -40,6 +40,8 @@ eighths of it, and until now nobody could measure that.
 | The 497-profile finding is a measurement, not a claim | `#drift` → the published cut-offs vs the main entry → CSV |
 | Free public read, paid determinations and audit trail for institutions | `#home`, "who this is for" |
 
+**Who pays and why.** The public side — reading the rule, checking a decision, the standalone verifier — is free forever, because free verifiability is what makes the registry credible. The paying side is the institution issuing the determinations: per determination or per seat, for issuing against a frozen rule, for the audit trail that proves which rule applied on the day, and for the evidence pack when a decision is appealed. Appeals do not stop, and proving which rule applied to a decision made eighteen months ago is worth far more than recording it ever cost. On the roadmap, not built: paid pre-deployment rule stress-testing — sweeping a rule's whole input space for cases that contradict its own published description before it ships.
+
 ## 2 · Innovation
 
 | Claim | Check it |

@@ -25,7 +25,7 @@ Built for the OKX Challenge / TapeOut track. Read-only: the server never signs a
 | **Main entry** | **circuit #49** — `BISP-KAFAALAT-V2`, 46 NAND · 322 B — [tape-out tx ↗](https://www.oklink.com/xlayer/tx/0x6287a5654a54d8953c09f3d0d122f8e01cf33a6c806cc7c5e2990153fa813fa9) |
 | **Published cut-offs** | **circuit #48** — 37 NAND · 259 B — [tape-out tx ↗](https://www.oklink.com/xlayer/tx/0xeb72647e61c11d787222ac9a1d25760cf48d42aad7aec5aa852b4cd479fdaec3) |
 | **Processor** | OrderGuard [`0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355`](https://www.oklink.com/xlayer/address/0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355) |
-| **Ledger anchor** | [`0x99913085b21690948a318e332cd0a68dd762dae3`](https://www.oklink.com/xlayer/address/0x99913085b21690948a318e332cd0a68dd762dae3) — head anchored, six findings attested |
+| **Ledger anchor** | [`0x99913085b21690948a318e332cd0a68dd762dae3`](https://www.oklink.com/xlayer/address/0x99913085b21690948a318e332cd0a68dd762dae3) — head anchored, seven findings attested |
 
 ## What it does, in five points
 
@@ -36,6 +36,12 @@ Built for the OKX Challenge / TapeOut track. Read-only: the server never signs a
 5. **Every decision stays accountable, and the limits stay visible.** Receipts are pinned by block hash and written to a hash-chained ledger whose head is anchored on chain (contract + six attested findings); the unsourced exclusions are declared on every screen, and what the project does not claim is written down as plainly as what it does. → [SYSTEM_CARD.md](SYSTEM_CARD.md)
 
 **Where to go deeper** — judges' 60-second route and the claim-to-evidence map: [docs/JUDGING.md](docs/JUDGING.md) · all findings and their status: [docs/RESULTS.md](docs/RESULTS.md) · how to run it: [docs/DEPLOY.md](docs/DEPLOY.md) · architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · diagrams: [docs/DIAGRAMS.md](docs/DIAGRAMS.md)
+
+---
+
+<p align="center">
+  <img src="docs/media/determination-technical-poster.png" width="100%" alt="Technical poster. Header: DETERMINATION — The rule is hardware, and anyone can re-run it — LIVE · X LAYER MAINNET · 196 — TAPEOUT CIRCUITS #49 + #48 · ORDERGUARD · PINNED EVAL(). Headline: “46 NAND gates decide. Anyone can re-run them.” with stat cards: 497 set by 3 exclusions not in the published pages, 568 admitted by the published cut-offs, 71 admitted by the rule as implemented, 1,616 of 1,616 cases agree three ways, 39 on-chain circuits match eval(), 215 tests pass with 6/6 mainnet gates. Section 01, one decision in run order: applicant 11 input bits — netlist 46 NAND · 322 bytes, frozen byte-for-byte — tape-out circuit #49 live on OrderGuard chain 196 with #48 as cut-offs only — eval() a free pinned read, no wallet, no gas, reorg throws — receipt and ledger: gate-by-gate trace, SHA-256 hash chain, head anchored on chain. Section 02, mainnet proof: both circuit IDs with their tape-out transactions, the OrderGuard processor address, the ledger anchor contract with six findings attested. Section 03, the five criteria in one line each. Section 04, who and model: free to read, paid to issue — applicants checking a decision, auditors and oversight bodies, benefit, grant and aid programmes. Sources: evidence/circuit-live.json, evidence/gates.json, evidence/tests.json, docs/JUDGING.md; try it at determination.139-84-166-142.sslip.io and github.com/0xv3nm09/determination.">
+</p>
 
 ---
 
@@ -61,7 +67,7 @@ without a wallet and without asking us — `eval()` is a free read.
 | **Published cut-offs only** | **48** | `BISP-KAFAALAT-V2-CUTONLY` | 37 NAND · 259 bytes |
 
 - **Processor contract (OrderGuard):** `0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355`
-- **Ledger anchor contract:** `0x99913085b21690948a318e332cd0a68dd762dae3` — the ledger's head hash is anchored on chain and matches the head recomputed here, and the findings are attested on the same contract: the exhaustive sweep, the policy-drift set and the gate runs, each a versioned SHA-256 root recomputable from the exported artifacts ([OKLink](https://www.oklink.com/xlayer/address/0x99913085b21690948a318e332cd0a68dd762dae3))
+- **Ledger anchor contract:** `0x99913085b21690948a318e332cd0a68dd762dae3` — the ledger's head hash is anchored on chain and matches the head recomputed here, and seven findings are attested on the same contract: the exhaustive sweep, the policy-drift set and the gate runs, each a versioned SHA-256 root recomputable from the exported artifacts ([OKLink](https://www.oklink.com/xlayer/address/0x99913085b21690948a318e332cd0a68dd762dae3))
 - Tape-out transactions: [main](https://www.oklink.com/xlayer/tx/0x6287a5654a54d8953c09f3d0d122f8e01cf33a6c806cc7c5e2990153fa813fa9) · [cut-offs only](https://www.oklink.com/xlayer/tx/0xeb72647e61c11d787222ac9a1d25760cf48d42aad7aec5aa852b4cd479fdaec3)
 - Check it without us: the **standalone verifier** at **https://0xv3nm09.github.io/determination/** (GitHub Pages — one self-contained file that talks to no host but the RPC), or at `/verifier` on the [live deployment](https://determination.139-84-166-142.sslip.io)
 
@@ -254,7 +260,7 @@ SHA-256 hash-chained, recomputed in full on every health check (not a stored fla
 
 ## Tape-out
 
-Nothing of this project is on X Layer mainnet yet. It takes about **0.0066 OKB** plus gas for the main entry, and one command once a wallet is funded:
+Both rules are on X Layer mainnet: the main entry is **circuit #49** and the published cut-offs alone are **#48** (record: [`docs/TAPEOUT.md`](docs/TAPEOUT.md), raw: [`evidence/circuit-live.json`](evidence/circuit-live.json)). The whole run cost about **0.0122 OKB** plus gas, one command per rule once a wallet was funded:
 
 ```bash
 npm run tapeout:plan      # the exact unsigned transactions, fees read live from the chain. No key.
@@ -341,7 +347,7 @@ web/            React + Vite + Tailwind — eight pages
   six gates that record the block hash they read at ([`docs/EVIDENCE.md`](docs/EVIDENCE.md),
   [`docs/TAPEOUT.md`](docs/TAPEOUT.md)).
 - **Meaningful use, not decorative** — the local engine is proven byte-identical to the chain's own
-  `eval()` across 25 combinational circuits on OrderGuard, every swept vector, round-trips byte-exact;
+  `eval()` across 39 combinational circuits on OrderGuard (of 49 — latched ones round-trip only, composed ones counted separately), every swept vector, round-trips byte-exact;
   and a whole input space has been evaluated at a single pinned block. `eval()` being a free read is
   the project's entire technical foundation.
 - **Addresses provided** — mainnet addresses in [`docs/TAPEOUT.md`](docs/TAPEOUT.md). Circuit status is

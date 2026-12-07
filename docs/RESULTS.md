@@ -53,13 +53,13 @@ prefer it.
 
 ---
 
-## F-3 — Our evaluator is byte-identical to X Layer's own eval, across 25 circuits
+## F-3 — Our evaluator is byte-identical to X Layer's own eval, across 39 circuits
 
 **VERIFIED ON MAINNET**  ·  High
 
 **The finding.** The netlist format is community-reverse-engineered, with no merged specification. So we proved our reading of it against the chain instead of against a document.
 
-**Evidence.** For every combinational circuit on the OrderGuard processor: read the netlist, decode it, re-encode it and require byte equality, then compare our local evaluation against live eval on every swept vector. 25 of 25 combinational circuits agree, up to 33 inputs and 119 gates, with round-trips byte-exact. Four circuits containing latches round-trip only, since sequential semantics are out of scope. Recorded with its block hash in the gate artifact.
+**Evidence.** For every combinational circuit on the OrderGuard processor: read the netlist, decode it, re-encode it and require byte equality, then compare our local evaluation against live eval on every swept vector. 39 of OrderGuard's 49 circuits agree — up to 64 inputs and 224 gates — with round-trips byte-exact. 7 circuits containing latches round-trip only, since sequential semantics are out of scope, and 3 composed (REF) circuits are counted separately, never as agreement. Recorded with its block hash in the gate artifact.
 
 **Why it matters.** This is what licenses every other claim in the product. If the local engine and the chain can disagree, a receipt means nothing.
 
