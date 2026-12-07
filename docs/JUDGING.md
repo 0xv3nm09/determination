@@ -72,7 +72,7 @@ choice, and the verifier page is the piece that is ready for DeWEB.
 | Claim | Check it |
 |---|---|
 | Runs in 60 seconds from a clean clone, with every page populated before you click | `npm install && npm run seed && npm run build:web && npm start` |
-| 214 tests, no network required; six verification gates that run against **live mainnet** | `npm test`, `npm run gates` |
+| 215 tests, no network required; six verification gates that run against **live mainnet** | `npm test`, `npm run gates` |
 | Works with the chain unreachable, and says so instead of degrading silently | start it with no network — the banner is the product working correctly |
 | Every row is a shareable permalink, and opening one **recomputes** the record rather than issuing a new determination | any receipt → copy permalink → open it again |
 | Every hash, address and command can be copied in full, including without HTTPS | any receipt |

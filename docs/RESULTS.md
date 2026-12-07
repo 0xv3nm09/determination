@@ -4,7 +4,7 @@ Eight findings, each badged with how far it is actually established. The badge i
 with a grey badge is one we did not verify ourselves, and it says so on its own line.
 
 Re-establish any of them with `npm run gates` (six gates, live against X Layer mainnet) and
-`npm test` (214 tests, no network). Claim-to-command mapping is in [EVIDENCE.md](EVIDENCE.md).
+`npm test` (215 tests, no network). Claim-to-command mapping is in [EVIDENCE.md](EVIDENCE.md).
 
 A landscape one-finding-per-page PDF of this document is kept alongside the repo for reviewers who
 prefer it.

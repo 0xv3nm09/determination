@@ -6,7 +6,7 @@
   <img alt="TapeOut on X Layer" src="https://img.shields.io/badge/TapeOut-X%20Layer%20%C2%B7%20chain%20196-00d1b2?style=flat-square&labelColor=0b1116">
   <img alt="the main entry is 46 NAND gates in 322 bytes" src="https://img.shields.io/badge/main%20entry-46%20NAND%20%C2%B7%20322%20B-7cf2a0?style=flat-square&labelColor=0b1116">
   <img alt="six of six gates pass" src="https://img.shields.io/badge/gates-6%2F6%20pass-7cf2a0?style=flat-square&labelColor=0b1116">
-  <img alt="214 of 214 tests pass across 22 files" src="https://img.shields.io/badge/tests-214%2F214-7cf2a0?style=flat-square&labelColor=0b1116">
+  <img alt="215 of 215 tests pass across 22 files" src="https://img.shields.io/badge/tests-215%2F215-7cf2a0?style=flat-square&labelColor=0b1116">
   <img alt="the three unsourced exclusions decide 497 of 568 profiles" src="https://img.shields.io/badge/the%20finding-497%20of%20568-ffc53d?style=flat-square&labelColor=0b1116">
   <img alt="eval is a free read, requiring no wallet" src="https://img.shields.io/badge/eval()-a%20free%20read-00d1b2?style=flat-square&labelColor=0b1116">
   <img alt="MIT licensed" src="https://img.shields.io/badge/licence-MIT-8a93a6?style=flat-square&labelColor=0b1116">
@@ -42,8 +42,9 @@ without a wallet and without asking us — `eval()` is a free read.
 | **Published cut-offs only** | **48** | `BISP-KAFAALAT-V2-CUTONLY` | 37 NAND · 259 bytes |
 
 - **Processor contract (OrderGuard):** `0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355`
-- **Ledger anchor contract:** `0x99913085b21690948a318e332cd0a68dd762dae3`
+- **Ledger anchor contract:** `0x99913085b21690948a318e332cd0a68dd762dae3` — the ledger's head hash is anchored on chain and matches the head recomputed here, and the findings are attested on the same contract: the exhaustive sweep, the policy-drift set and the gate runs, each a versioned SHA-256 root recomputable from the exported artifacts ([OKLink](https://www.oklink.com/xlayer/address/0x99913085b21690948a318e332cd0a68dd762dae3))
 - Tape-out transactions: [main](https://www.oklink.com/xlayer/tx/0x6287a5654a54d8953c09f3d0d122f8e01cf33a6c806cc7c5e2990153fa813fa9) · [cut-offs only](https://www.oklink.com/xlayer/tx/0xeb72647e61c11d787222ac9a1d25760cf48d42aad7aec5aa852b4cd479fdaec3)
+- Check it without us: the **standalone verifier** at **https://0xv3nm09.github.io/determination/** (GitHub Pages — one self-contained file that talks to no host but the RPC), or at `/verifier` on the [live deployment](https://determination.139-84-166-142.sslip.io)
 
 Each circuit was read back from chain **byte-identical** to the compiled netlist, then evaluated on
 chain across **all 1,616 valid profiles — 1,616 of 1,616 agreeing** with the local engine, 0
@@ -86,7 +87,7 @@ Both versions are in the registry as compiled circuits, and the Drift page lists
 </p>
 
 <p align="center">
-  <img src="docs/media/determination-evidence-poster.png" width="100%" alt="Determination evidence poster. The header reads “Evidence, in full” with a 214/214 tests-pass pill. The headline states that six gates run against X Layer mainnet while the tape-out is rehearsed on a fork, and that both are stated. Section 01 tabulates the six gates — day1, day2, differential, chain-sweep, bisp and description-isolation — with what each proves, its own counts, whether it read mainnet or ran locally, the block hash it read at and the UTC timestamp. Section 02 shows the tape-out rehearsal as six circuit cards, IDs 48 through 53, each with its rule, a 1,616 of 1,616 fork-answers-equal-local sweep, a byte-exact read-back of the netlist SHA-256; an amber callout records the total fork cost in OKB, the anchor root and its three attestations, and states plainly that nothing in the section exists on X Layer mainnet. Section 03 lists what the project does not claim: not an eligibility decision, not a mainnet tape-out yet, not a legal source, and not sampled.">
+  <img src="docs/media/determination-evidence-poster.png" width="100%" alt="Determination evidence poster. The header reads “Evidence, in full” with a 215/215 tests-pass pill over “Six gates. Two circuits. One chain. All of it on X Layer mainnet,” and a footer noting every figure is read from gates.json and circuit-live.json, nothing typed by hand. Section 01 tabulates the six gates with the block hash each pinned to: the differential — decoder, evaluator and encoder agree with eval() on every swept vector — circuitsPass 39, partial 0, rtOnly 7, over 49 circuits on OrderGuard, 3 composed circuits not swept and counted as such; the chain sweep of circuit 10, 256 vectors at one pinned block; the BISP compiler against the independent description, 1,616 agree, 0 disagree; description isolation, both directions. Section 02, “Taped out on mainnet”: both circuits — 46 NAND · 322 B and 37 NAND · 259 B — read back byte-identical and swept on chain, 1,616/1,616 agree, with their netlist SHA-256 and tape-out transactions. Section 03, “What this does not claim”: not an eligibility decision and not BISP’s system of record; not every version is live — two circuits are on mainnet, the four what-if versions stay compiled by choice; plus the unsourced-exclusion and unmodelled-relaxation disclosures.">
 </p>
 
 Both sheets are generated, never drawn by hand: `scripts/gen-posters.py` reads the registry out of
@@ -152,7 +153,7 @@ Then, in order, the three things worth seeing:
 3. **`#receipt/<id>`** — copy the `eth_call` and run it yourself against any X Layer node. `eval()` is
    a free read; you need nothing from us.
 
-Want the proof rather than the product? `npm test` (214 tests, no network) and `npm run gates` (six
+Want the proof rather than the product? `npm test` (215 tests, no network) and `npm run gates` (six
 gates, live against X Layer mainnet, about two minutes).
 
 ## The registry — rules as data
@@ -222,7 +223,7 @@ The server picks the circuit up from that file and turns on FR-02, FR-04 and the
 
 ```bash
 npm install
-npm test                # 214 tests, no network
+npm test                # 215 tests, no network
 npm run gates           # the six mainnet gates; writes evidence/gates.json (~5 min)
 npm run build:web       # the UI
 npm run seed            # cold start: a sweep per version + 12 pinned determinations + the census
@@ -272,7 +273,7 @@ src/
   server/       app · verify (determination engine) · ledger · sweep · drift · anchor · census · seed · db
   anchor/       cli (deploy, anchor, rehearse)
 contracts/     LedgerAnchor.sol
-test/           214 tests
+test/           215 tests
 evidence/       gates.json, rehearsal runs, the unsigned tape-out plan
 docs/           architecture · evidence · results · tapeout · judging · feedback · deploy
   diagrams/     five generated SVGs
